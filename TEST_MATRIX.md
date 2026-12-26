@@ -49,3 +49,5 @@ The complete PostgreSQL run passed 14/14 after adding a quota regression. With 2
 EC2 EXPLAIN ANALYZE showed the old query reading 1,192 usage rows in 0.965 ms, 22 buffer hits. The new UTC key read used the primary index in 0.017 ms with 2 hits. These are two individual warm database observations. Reservation writes also maintain the rollup. After migration both total and interactive counters agreed with a full ledger sum to seven decimal places.
 
 The live sample at seq 1,075 had complete commentary, no pending line, 447 independently verified batting cards and 17 correctly settled picks. Cadence records included another 3.191 s service restart interval.
+
+After deploying ai_daily, the calibrated same-host public WSS test measured 36.75 ms upper maximum with all 50 clients active. The 40 uninterrupted clients saw at most 46.45 ms across 520 live receipts. HTTP replay matched. The longest adjacent delivery interval was 2.819 s. Two deliveries were initially pending. A follow-up SQL count confirmed 1,107 complete lines for sequences 1 through 1,107. The provider returned 105.8396 neurons across 816 fully metered commentary calls.

@@ -25,3 +25,5 @@ Deployed release c825abad0e676358dc5ae5d1bdd2946de3f98ea6. Service, health timer
 
 - Applied revision ai_daily on the demo, deployed the usage gate and reconciled the billable usage and interactive subtotals against the source records. Both matched. Fresh model-generated lines committed after restart. 14/14 server checks passed in isolated schemas on the project database.
 - Observed all 1,075 stored deliveries had valid commentary, 447 batting records and 17 settled picks matched independent delivery aggregation. Latest deployment incurred a 3.191 s maintenance interval. Public health returned ok. User profile authentication is still expired on AWS. Monitoring and service recovery remain active.
+
+Deployed application revision ee041192f28e87825844b72ea217248ee04baaf4. See migrations/versions/ai_daily.py, DECISIONS.md and TEST_MATRIX.md for the daily counter and reconciliation evidence.

@@ -2,7 +2,7 @@
 
 [Live match](https://krikbuzz.13-233-154-255.sslip.io/) · [Public GitHub](https://github.com/SoumyaDhole/Krikbuzz-Live) · [Evidence](TEST_MATRIX.md) · [Rehearsal](WALKTHROUGH.md)
 
-Deployed application commit [c825abad](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/c825abad0e676358dc5ae5d1bdd2946de3f98ea6). The public links point to the same deployment used for the network checks. The participant owns review, the personal walkthrough and competition submission.
+Deployed application commit [ee041192](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/ee041192f28e87825844b72ea217248ee04baaf4). The public links point to the same deployment used for the network checks. The participant owns review, the personal walkthrough and competition submission.
 
 ## Through 31 January 2027
 
@@ -17,6 +17,10 @@ See [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai
 ## Later usage snapshot
 
 After the batting-card and push deployment PostgreSQL held commentary for all first 985 deliveries. Independent validation checked the 357 persisted batting cards and 17 settled predictions. The provider returned 89.6721 neurons across 691 metered commentary calls, about 4,077 per day at 2.75 s. Metered chat, Ask and summary calls used another 7.9823 neurons in that sample. The rate projection assumes similar token lengths and excludes retries and user traffic. The full-day allowance and AWS billing session still require verification. No background push was sent to an evaluation device.
+
+## Quota audit
+
+After Alembic revision ai_daily the server checks one calendar-day row per attempt. The source usage log remains intact. Live reconciliation found zero difference to seven decimals for both total and interactive estimates. One independent check through seq 1,075 found 1,075 commentary lines committed and verified 447 batting cards. All 14 Python checks passed against isolated PostgreSQL schemas, including concurrent reservations and timeout recovery.
 
 ## Additional verification
 
