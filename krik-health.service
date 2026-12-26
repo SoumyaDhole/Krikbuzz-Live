@@ -1,0 +1,5 @@
+[Unit]
+Description=Check Krikbuzz feed freshness
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/lib/krik-watch.sh

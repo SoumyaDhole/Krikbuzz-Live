@@ -1,0 +1,444 @@
+from fastapi.responses import StreamingResponse
+import asyncio, os, time, json, random, logging
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+import asyncpg, jwt, redis.asyncio as redis
+from fastapi import FastAPI, HTTPException, Depends, WebSocket, WebSocketDisconnect
+from fastapi.security import HTTPBearer
+from pydantic import BaseModel, Field
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from score import delivery, start, upcoming, points, BUCKETS
+import ai
+
+secret = os.environ["JWT_SECRET"]
+hasher = PasswordHasher()
+hash_slots = asyncio.Semaphore(2)
+ai_slots = asyncio.Semaphore(3)
+cache = redis.from_url(
+    os.getenv("REDIS_URL", "redis://localhost/0"),
+    decode_responses=True,
+    socket_timeout=5,
+)
+clients = set()
+
+
+async def configure(db):
+    await db.set_type_codec(
+        "jsonb", encoder=json.dumps, decoder=json.loads, schema="pg_catalog"
+    )
+
+
+async def notify(event):
+    try:
+        await cache.publish("demo", json.dumps(event))
+    except Exception as error:
+        logging.error("Realtime publish failed %s", type(error).__name__)
+
+
+async def listen():
+    async with cache.pubsub() as sub:
+        await sub.subscribe("demo")
+        async for item in sub.listen():
+            if item["type"] != "message":
+                continue
+            for queue in list(clients):
+                if queue.full():
+                    clients.remove(queue)
+                    while not queue.empty():
+                        queue.get_nowait()
+                    queue.put_nowait(None)
+                else:
+                    queue.put_nowait(json.loads(item["data"]))
+
+
+async def board(db, cycle):
+    rows = await db.fetch(
+        """select f.id,f.name,sum(p.points) as points from picks p join fans f on f.id=p.fan
+        where match='demo' and cycle=$1 and points is not null group by f.id order by points desc,f.id limit 50""",
+        cycle,
+    )
+    return [dict(r) for r in rows]
+
+
+async def tick(force=False):
+    async with pool.acquire() as db, db.transaction():
+        old = await db.fetchval(
+            "select state from matches where id='demo' and ($1 or due<=clock_timestamp()) for update",
+            force,
+        )
+        if not old:
+            return
+        s = delivery(
+            old,
+            random.Random(old["seq"]).choices(
+                [0, 1, 2, 3, 4, 6, "W", "wd", "nb"], [30, 34, 12, 2, 11, 5, 5, 3, 2]
+            )[0],
+        )
+        s["at"] = datetime.now(timezone.utc).isoformat()
+        await db.execute(
+            "insert into balls(match,seq,cycle,data) values('demo',$1,$2,$3)",
+            s["seq"],
+            s["cycle"],
+            s,
+        )
+        await db.execute(
+            "update matches set state=$1,due=clock_timestamp()+interval '2.75 seconds' where id='demo'",
+            s,
+        )
+        if s["complete"]:
+            for bucket in BUCKETS:
+                await db.execute(
+                    """update picks set points=$5 where match='demo' and cycle=$1 and innings=$2
+                    and over_no=$3 and bucket=$4 and points is null""",
+                    s["cycle"],
+                    s["innings"],
+                    s["over"],
+                    bucket,
+                    points(bucket, s["overRuns"]),
+                )
+    await notify(dict(type="ball", **s))
+    if s["complete"] or old["cycle"] != s["cycle"]:
+        await notify(
+            dict(
+                type="leaderboard",
+                cycle=s["cycle"],
+                leaders=await board(pool, s["cycle"]),
+            )
+        )
+    return s
+
+
+async def simulate():
+    while True:
+        await tick()
+        await asyncio.sleep(0.075)
+
+
+async def supervise(job, *args):
+    while True:
+        try:
+            await job(*args)
+        except Exception as e:
+            logging.error("%s failed %s", job.__name__, type(e).__name__)
+            await asyncio.sleep(1)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    global pool
+    pool = await asyncpg.create_pool(
+        os.getenv("DATABASE_URL", "postgresql:///krikbuzz"),
+        init=configure,
+        min_size=2,
+        max_size=12,
+    )
+    await pool.execute(
+        "insert into matches(id,state) values('demo',$1) on conflict do nothing",
+        start(),
+    )
+    ai.meter = await asyncpg.create_pool(
+        os.getenv("DATABASE_URL", "postgresql:///krikbuzz"), min_size=1, max_size=3
+    )
+    tasks = [
+        asyncio.create_task(supervise(job, *args))
+        for job, args in [
+            (listen, ()),
+            (simulate, ()),
+            (ai.comment, (pool, notify)),
+        ]
+    ]
+    yield
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
+    await cache.aclose()
+    await ai.meter.close()
+    await pool.close()
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.get("/api/health")
+async def health():
+    s = await current()
+    if (
+        not s.get("at")
+        or time.time() - datetime.fromisoformat(s["at"]).timestamp() > 15
+    ):
+        raise HTTPException(503, "Stale feed")
+    return {"status": "ok"}
+
+
+class Login(BaseModel):
+    email: str = Field(pattern=r"^[^\s@]+@[^\s@]+\.[^\s@]+$", max_length=180)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class Signup(Login):
+    name: str = Field(min_length=1, max_length=30, pattern=r"^[\w -]+$")
+
+
+def session(row):
+    user = {k: row[k] for k in ["id", "email", "name"]}
+    user["role"] = "admin" if row["admin"] else "fan"
+    return dict(
+        token=jwt.encode(
+            dict(sub=str(row["id"]), exp=int(time.time()) + 86400),
+            secret,
+            algorithm="HS256",
+        ),
+        user=user,
+    )
+
+
+@app.post("/api/auth/signup")
+async def signup(body: Signup):
+    if not body.name.strip():
+        raise HTTPException(422, "Enter a name")
+    async with hash_slots:
+        pw = await asyncio.to_thread(hasher.hash, body.password)
+    row = await pool.fetchrow(
+        "insert into fans(email,name,pw) values($1,$2,$3) on conflict do nothing returning *",
+        body.email.lower(),
+        body.name.strip(),
+        pw,
+    )
+    if not row:
+        raise HTTPException(409, "Email already registered")
+    return session(row)
+
+
+@app.post("/api/auth/login")
+async def login(body: Login):
+    row = await pool.fetchrow("select * from fans where email=$1", body.email.lower())
+    if row:
+        try:
+            async with hash_slots:
+                await asyncio.to_thread(hasher.verify, row["pw"], body.password)
+            return session(row)
+        except VerifyMismatchError:
+            pass
+    raise HTTPException(401, "Invalid login")
+
+
+async def fan(auth=Depends(HTTPBearer())):
+    try:
+        uid = int(jwt.decode(auth.credentials, secret, algorithms=["HS256"])["sub"])
+    except (jwt.InvalidTokenError, KeyError, ValueError):
+        raise HTTPException(401, "Sign in again") from None
+    row = await pool.fetchrow("select id,name,admin from fans where id=$1", uid)
+    if not row:
+        raise HTTPException(401, "Invalid session")
+    return row
+
+
+async def current():
+    return await pool.fetchval("select state from matches where id='demo'")
+
+
+async def match(id: str):
+    if id != "demo":
+        raise HTTPException(404, "Unknown match")
+
+
+@app.get("/api/matches")
+async def matches():
+    s = await current()
+    return [
+        dict(
+            id="demo",
+            **s,
+            upcoming=upcoming(s),
+            feed=await replay(max(0, s["seq"] - 30), s["seq"]),
+            chat=[
+                dict(m)
+                for m in reversed(
+                    await pool.fetch(
+                        "select messages.id,name,body as text from messages join fans on fan=fans.id where match='demo' order by messages.id desc limit 40"
+                    )
+                )
+            ],
+        )
+    ]
+
+
+async def replay(since, until):
+    rows = await pool.fetch(
+        "select data,line from balls where match='demo' and seq>$1 and seq<=$2 order by seq",
+        since,
+        until,
+    )
+    return [dict(type="ball", **r["data"], line=r["line"]) for r in rows]
+
+
+@app.get("/api/matches/{id}/balls", dependencies=[Depends(match)])
+async def history(since: int = 0):
+    high = (await current())["seq"]
+
+    async def pages(cursor):
+        yield '{"balls":['
+        separator = ""
+        while cursor < high:
+            batch = await replay(cursor, min(high, cursor + 500))
+            if not batch:
+                break
+            yield separator + json.dumps(batch)[1:-1]
+            separator = ","
+            cursor = batch[-1]["seq"]
+        yield "]}"
+
+    return StreamingResponse(pages(max(since, 0)), media_type="application/json")
+
+
+@app.websocket("/ws")
+async def stream(ws: WebSocket, matchId: str, since: int = 0):
+    if matchId != "demo" or since < 0:
+        return await ws.close(code=1008)
+    if since > (await current())["seq"]:
+        return await ws.close(code=1008)
+    await ws.accept()
+    queue = asyncio.Queue(128)
+    clients.add(queue)
+    try:
+        while True:
+            try:
+                event = await asyncio.wait_for(queue.get(), 0.55)
+            except TimeoutError:
+                event = {}
+            if event is None:
+                break
+            if not event or event["type"] == "ball":
+                high = event.get("seq") or (await current())["seq"]
+                if high > since:
+                    for ball in await replay(since, min(high, since + 250)):
+                        await asyncio.wait_for(ws.send_json(ball), 3)
+                        since = ball["seq"]
+                    if since < high:
+                        queue.put_nowait({})
+            else:
+                await asyncio.wait_for(ws.send_json(event), 3)
+    except (WebSocketDisconnect, TimeoutError, asyncio.QueueFull):
+        pass
+    finally:
+        clients.discard(queue)
+        try:
+            await ws.close(code=1013)
+        except (RuntimeError, WebSocketDisconnect):
+            pass
+
+
+prefix = "/api/matches/{id}"
+
+
+@app.post(prefix + "/simulate", dependencies=[Depends(match)])
+async def advance(user=Depends(fan)):
+    if not user["admin"]:
+        raise HTTPException(403, "Admin only")
+    return await tick(True)
+
+
+class Pick(BaseModel):
+    innings: int = Field(ge=1, le=2, strict=True)
+    over: int = Field(ge=1, le=5, strict=True)
+    bucket: str
+    cycle: int | None = None
+
+
+@app.post(prefix + "/predictions", dependencies=[Depends(match)])
+async def predict(body: Pick, user=Depends(fan)):
+    if body.bucket not in BUCKETS:
+        raise HTTPException(422, "Invalid bucket")
+    async with pool.acquire() as db, db.transaction():
+        s = await db.fetchval("select state from matches where id='demo' for update")
+        cycle, i, o = upcoming(s)
+        if (cycle if body.cycle is None else body.cycle, body.innings, body.over) != (
+            cycle,
+            i,
+            o,
+        ):
+            raise HTTPException(409, "Over locked")
+        if not await db.fetchval(
+            "insert into picks values('demo',$1,$2,$3,$4,$5,null) on conflict do nothing returning true",
+            cycle,
+            i,
+            o,
+            user["id"],
+            body.bucket,
+        ):
+            raise HTTPException(409, "Already predicted")
+    return dict(cycle=cycle, **body.model_dump(exclude={"cycle"}))
+
+
+@app.get(prefix + "/leaderboard", dependencies=[Depends(match)])
+async def leaderboard():
+    return await board(pool, (await current())["cycle"])
+
+
+class Chat(BaseModel):
+    text: str = Field(min_length=1, max_length=180)
+
+
+@app.post(prefix + "/chat", dependencies=[Depends(match)])
+async def chat(body: Chat, user=Depends(fan)):
+    if not body.text.strip():
+        raise HTTPException(422, "Enter a message")
+    async with ai_slots, pool.acquire() as db, db.transaction():
+        await db.execute("select id from fans where id=$1 for update", user["id"])
+        if (
+            await db.fetchval(
+                "select count(*) from messages where fan=$1 and created>clock_timestamp()-interval '10 seconds'",
+                user["id"],
+            )
+            >= 5
+        ):
+            raise HTTPException(429, "Five messages per ten seconds")
+        await ai.moderate(body.text)
+        mid = await db.fetchval(
+            "insert into messages(match,fan,body,created) values('demo',$1,$2,clock_timestamp()) returning id",
+            user["id"],
+            body.text,
+        )
+    event = dict(type="chat", id=mid, name=user["name"], text=body.text)
+    await notify(event)
+    return event
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=1, max_length=160)
+
+
+@app.post(prefix + "/ask", dependencies=[Depends(match)])
+async def ask(body: Question, user=Depends(fan)):
+    s = await current()
+    rows = await pool.fetch(
+        "select data from balls where match='demo' and cycle=$1 and seq<=$2 order by seq",
+        s["cycle"],
+        s["seq"],
+    )
+    async with ai_slots:
+        return dict(answer=await ai.ask(body.question, s, [r["data"] for r in rows]))
+
+
+@app.get(prefix + "/summary", dependencies=[Depends(match)])
+async def summary(user=Depends(fan)):
+    last = await pool.fetchrow(
+        "select cycle,seq,data from balls where match='demo' and data->>'end'='true' order by seq desc limit 1"
+    )
+    if not last:
+        raise HTTPException(404, "First innings still in play")
+    key = "summary:" + str(last["seq"])
+    saved = await cache.get(key)
+    if saved:
+        return json.loads(saved)
+    async with ai_slots, pool.acquire() as db:
+        rows = await db.fetch(
+            "select data from balls where match='demo' and cycle=$1 and seq<=$2 and data->>'innings'=$3 order by seq",
+            last["cycle"],
+            last["seq"],
+            str(last["data"]["innings"]),
+        )
+        report = await ai.summarize([r["data"] for r in rows])
+    await cache.set(key, json.dumps(report), ex=1800)
+    return report

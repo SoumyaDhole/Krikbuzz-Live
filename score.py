@@ -1,45 +1,91 @@
-BUCKETS = ('0-5','6-10','11+')
-TEAMS = ['Pune Kites','Goa Tide']
-PLAYERS = [['Arin','Dev','Ravi','Kabir','Jay','Vihaan'],['Niko','Ajay','Sid','Manu','Zain','Kiran']]
+BUCKETS = ("0-5", "6-10", "11+")
+TEAMS = ["Pune Kites", "Goa Tide"]
+PLAYERS = [
+    ["Arin", "Dev", "Ravi", "Kabir", "Jay", "Vihaan"],
+    ["Niko", "Ajay", "Sid", "Manu", "Zain", "Kiran"],
+]
 OVERS = 5
 
-def points(bucket,total):
-    distance=abs(BUCKETS.index(bucket)-int(total>5)-int(total>10))
-    return (10,3,0)[distance]
+
+def points(bucket, total):
+    distance = abs(BUCKETS.index(bucket) - int(total > 5) - int(total > 10))
+    return (10, 3, 0)[distance]
+
 
 def start(cycle=1, seq=0, target=None):
-    return dict(seq=seq,cycle=cycle,innings=2 if target else 1,target=target,runs=0,wickets=0,legal=0,overs="0.0",rate=0,overRuns=0,started=False,striker=0,partner=1,team=TEAMS[int(bool(target))])
+    return dict(
+        seq=seq,
+        cycle=cycle,
+        innings=2 if target else 1,
+        target=target,
+        runs=0,
+        wickets=0,
+        legal=0,
+        overs="0.0",
+        rate=0,
+        overRuns=0,
+        started=False,
+        striker=0,
+        partner=1,
+        team=TEAMS[int(bool(target))],
+    )
+
 
 def upcoming(s):
-    if s.get('result'): return s['cycle']+1,1,1
-    if s.get('end'): return s['cycle'],2,1
-    over=s['legal']//6+1+int(s['started'])
-    if over>OVERS:
-        return (s['cycle'],2,1) if s['innings']==1 else (s['cycle']+1,1,1)
-    return s['cycle'],s['innings'],over
+    if s.get("result"):
+        return s["cycle"] + 1, 1, 1
+    if s.get("end"):
+        return s["cycle"], 2, 1
+    over = s["legal"] // 6 + 1 + int(s["started"])
+    if over > OVERS:
+        return (s["cycle"], 2, 1) if s["innings"] == 1 else (s["cycle"] + 1, 1, 1)
+    return s["cycle"], s["innings"], over
 
-def delivery(last,event):
-    if last.get('result'): s=start(last['cycle']+1,last['seq'])
-    elif last.get('end'): s=start(last['cycle'],last['seq'],last['runs']+1)
-    else: s=last.copy()
-    a,b=s['striker'],s['partner']
-    extra=int(event in ('wd','nb'))
-    bat=event if isinstance(event,int) else 0
-    wicket=event=='W'
-    total=bat+extra
-    legal=s['legal']+1-extra
-    complete=not extra and legal%6==0
-    if not s['started']: s['overRuns']=0
-    s.update(seq=s['seq']+1,over=s['legal']//6+1,event=event,extra=extra,bat=bat,added=total,
-        player=PLAYERS[s['innings']-1][a],runs=s['runs']+total,wickets=s['wickets']+wicket,
-        overRuns=s['overRuns']+total,legal=legal,overs=f'{legal//6}.{legal%6}',complete=complete,started=not complete)
-    s['rate']=round(s['runs']*6/legal,2) if legal else 0
-    if wicket: a=s['wickets']+1
-    if bat%2: a,b=b,a
-    if complete: a,b=b,a
-    s.update(striker=a,partner=b)
-    s['end']=legal==6*OVERS or s['wickets']==5 or s['runs']>=(s['target'] or 10000)
-    if s['end'] and s['target']:
-        diff=s['runs']-s['target']+1
-        s['result']='Tie' if not diff else TEAMS[int(diff>0)]+' win'
+
+def delivery(last, event):
+    if last.get("result"):
+        s = start(last["cycle"] + 1, last["seq"])
+    elif last.get("end"):
+        s = start(last["cycle"], last["seq"], last["runs"] + 1)
+    else:
+        s = last.copy()
+    a, b = s["striker"], s["partner"]
+    extra = int(event in ("wd", "nb"))
+    bat = event if isinstance(event, int) else 0
+    wicket = event == "W"
+    total = bat + extra
+    legal = s["legal"] + 1 - extra
+    complete = not extra and legal % 6 == 0
+    if not s["started"]:
+        s["overRuns"] = 0
+    s.update(
+        seq=s["seq"] + 1,
+        over=s["legal"] // 6 + 1,
+        event=event,
+        extra=extra,
+        bat=bat,
+        added=total,
+        player=PLAYERS[s["innings"] - 1][a],
+        runs=s["runs"] + total,
+        wickets=s["wickets"] + wicket,
+        overRuns=s["overRuns"] + total,
+        legal=legal,
+        overs=f"{legal // 6}.{legal % 6}",
+        complete=complete,
+        started=not complete,
+    )
+    s["rate"] = round(s["runs"] * 6 / legal, 2) if legal else 0
+    if wicket:
+        a = s["wickets"] + 1
+    if bat % 2:
+        a, b = b, a
+    if complete:
+        a, b = b, a
+    s.update(striker=a, partner=b)
+    s["end"] = (
+        legal == 6 * OVERS or s["wickets"] == 5 or s["runs"] >= (s["target"] or 10000)
+    )
+    if s["end"] and s["target"]:
+        diff = s["runs"] - s["target"] + 1
+        s["result"] = "Tie" if not diff else TEAMS[int(diff > 0)] + " win"
     return s

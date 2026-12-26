@@ -9,3 +9,5 @@ __pycache__/
 *.tar
 test-results/
 *.tsbuildinfo
+
+playwright-report/

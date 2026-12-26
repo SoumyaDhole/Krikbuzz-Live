@@ -7,6 +7,9 @@ pyjwt
 httpx
 pytest
 pytest-asyncio
+websockets>=15
 ruff
 sqlalchemy
 alembic
+
+psycopg[binary]

@@ -1,0 +1,18 @@
+[Unit]
+Description=Krikbuzz live API
+After=postgresql.service redis-server.service network-online.target
+Wants=postgresql.service redis-server.service
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/live
+EnvironmentFile=/home/ubuntu/.config/krikbuzz-live/llm.env
+EnvironmentFile=/home/ubuntu/.config/krikbuzz-live/app.env
+ExecStart=/home/ubuntu/krikenv/bin/uvicorn server:app --host 127.0.0.1 --port 8311 --workers 2 --no-access-log
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+[Install]
+WantedBy=multi-user.target
