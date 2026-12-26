@@ -1,4 +1,5 @@
 export type Ball = {
+  batting?: Record<string, { runs: number; balls: number; out: boolean }>;
   seq: number;
   cycle: number;
   innings: number;

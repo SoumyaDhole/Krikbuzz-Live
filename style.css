@@ -485,3 +485,31 @@ main > [role="alert"] {
     padding: 6px;
   }
 }
+
+.batters {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.batters caption {
+  text-align: left;
+  color: #536966;
+  margin-bottom: 9px;
+}
+.batters :is(th, td) {
+  border-bottom: 1px solid #dae4df;
+  text-align: right;
+  padding: 8px 0;
+}
+.batters th:first-child {
+  text-align: left;
+}
+.batters thead {
+  color: #09614b;
+}
+.feed:focus-visible,
+.chat:focus-visible {
+  outline: 3px solid #ea7419;
+  outline-offset: -4px;
+}

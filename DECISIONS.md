@@ -7,3 +7,10 @@
 - Render React text nodes. Fan names are public. A signed token contains the database ID and expiration. Read the role from the database every time. Use local peer auth and leave secrets under the service account.
 - Keep an AI job in every delivery. Bound model wording by rejecting any phrase outside the event vocabulary. Optimize for correct facts and a small token budget. This limits stylistic variety. Recaps ask the model to rank three stored highlights. Ask routes normalized questions, then formats verified data. All unsupported prompts are refused.
 - Use standard browser speech recognition where available and opt-in wicket notifications while the page is running. A service worker caches the public shell. Only the recent score feed is cached for offline display.
+
+
+## Follow-up checks
+
+The score snapshot persists each current innings batting card. Wides and no-balls are team extras. A wicket is a legal delivery with no bat runs. The scoring transition copies the previous card and creates a fresh entry for the current batter. The first upgraded tick rebuilds legacy cards from current-innings records. measure.py independently groups delivery facts by cycle, innings and player, then checks each stored card and totals. Older raw deliveries remain available.
+
+In-page notifications supplement service-worker push when the browser cannot register. Subscription storage is restricted to two devices per fan. Delivery runs in a bounded, best-effort queue after the simulator commits. Expired records are ignored and unreachable endpoints returning 404 or 410 are removed. An alert older than 20 seconds is discarded. A process restart can lose queued alerts. Live delivery replay remains authoritative. Conversation data and auth headers stay out of notifications. The app sends subscription data only to allowlisted browser services. Server notification records expire by the end of January IST.

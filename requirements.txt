@@ -13,3 +13,4 @@ sqlalchemy
 alembic
 
 psycopg[binary]
+pywebpush==2.5.0

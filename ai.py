@@ -191,7 +191,7 @@ async def summarize(balls):
     rest = [b for b in balls if b["seq"] not in {high["seq"], last["seq"]}]
     turn = next((b for b in rest if b["event"] == "W"), rest[0] if rest else last)
     facts = [
-        f"#{b['seq']} ? {b['player']} at {b['overs']} overs: {EVENTS[str(b['event'])]}"
+        f"#{b['seq']} - {b['player']} at {b['overs']} overs: {EVENTS[str(b['event'])]}"
         for b in (high, turn, last)
     ]
     order = await generate(

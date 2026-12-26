@@ -1,4 +1,5 @@
-import asyncio, datetime, json, sys, statistics, os
+import time
+import asyncio, datetime, json, statistics, os
 import websockets, httpx
 
 url = os.environ["LIVE_URL"]
@@ -12,8 +13,22 @@ async def receive(ws):
             return event
 
 
+async def sync(client):
+    """Bound server UTC minus client monotonic time using HTTPS round trips."""
+    samples = []
+    for _ in range(5):
+        begin = time.perf_counter()
+        r = await client.get("/api/health")
+        end = time.perf_counter()
+        r.raise_for_status()
+        server = int(r.headers["X-Score-Time"]) / 1e9
+        samples.append((server - end, server - begin))
+    return min(samples, key=lambda bounds: bounds[1] - bounds[0])
+
+
 async def main():
     async with httpx.AsyncClient(base_url=url) as client:
+        before = await sync(client)
         path = "/api/matches/demo/balls?since="
         start = (await client.get("/api/matches")).json()[0]["seq"]
         sockets = await asyncio.gather(
@@ -30,7 +45,7 @@ async def main():
                 seq += 1
                 if seq > anchor:
                     times.append(
-                        datetime.datetime.now(datetime.UTC).timestamp()
+                        time.perf_counter()
                         - datetime.datetime.fromisoformat(b["at"]).timestamp()
                     )
                 if seq == anchor + 11 and i < 10:
@@ -48,19 +63,21 @@ async def main():
             return times
 
         values = await asyncio.gather(*(watch(i, w) for i, w in enumerate(sockets)))
-        for dataset in [values, values[10:]]:
-            latency = [
-                v for group in dataset for v in group[: 5 if len(dataset) == 50 else 13]
-            ]
+        after = await sync(client)
+        low = min(before[0], after[0])
+        high = max(before[1], after[1])
+        print("clock envelope ms", round(1000 * (high - low), 2))
+        for subset, length in [(values, 5), (values[10:], 13)]:
+            upper = [delta + high for samples in subset for delta in samples[:length]]
             print(
-                len(dataset),
-                len(latency),
-                "median",
-                statistics.median(latency),
-                "max",
-                max(latency),
+                len(subset),
+                len(upper),
+                "upper median ms",
+                round(1000 * statistics.median(upper), 2),
+                "upper max ms",
+                round(1000 * max(upper), 2),
             )
-            assert min(latency) >= 0 and max(latency) < 1
+            assert 0 <= min(upper) and max(upper) < 1
         balls = (await client.get(path + str(anchor))).json()["balls"]
         assert [b["seq"] for b in balls] == list(
             range(anchor + 1, balls[-1]["seq"] + 1)

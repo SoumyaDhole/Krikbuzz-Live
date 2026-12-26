@@ -43,3 +43,168 @@ for (const width of [380, 1280]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("offline gap uses ordered replay without reloading", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(50000);
+  await page.goto(url);
+  await expect(page.locator(".online")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".batters tbody tr").first()).toBeVisible({
+    timeout: 10000,
+  });
+  const last = Number(
+    await page.locator("[data-seq]").first().getAttribute("data-seq"),
+  );
+  await context.setOffline(true);
+  await expect(page.getByRole("status").first()).toHaveText(
+    /Offline|Reconnecting/,
+  );
+  await page.waitForTimeout(8900);
+  const repaired = page.waitForResponse(
+    (r) => r.url().includes("/balls?since=") && r.ok(),
+  );
+  await context.setOffline(false);
+  const response = await repaired;
+  const { balls } = await response.json();
+  expect(balls.length).toBeGreaterThanOrEqual(2);
+  expect(balls[0].seq).toBeGreaterThanOrEqual(last + 1);
+  await expect(page.locator(".online")).toBeVisible({ timeout: 18000 });
+  const seqs = await page
+    .locator("[data-seq]")
+    .evaluateAll((rows) => rows.map((n) => Number(n.getAttribute("data-seq"))));
+  expect(seqs).toContain(last);
+  expect(seqs).toContain(balls.at(-1).seq);
+  expect(seqs.every((v, i) => i === 0 || v === seqs[i - 1] - 1)).toBe(true);
+});
+
+test("guest error recovery, keyboard login and voice routing", async ({
+  page,
+  context,
+}) => {
+  const email = crypto.randomUUID() + "@example.invalid";
+  const password = crypto.randomUUID();
+  await page.addInitScript(() => {
+    class Speech {
+      onresult!: (v: any) => void;
+      onend!: () => void;
+      start() {
+        this.onresult({ results: [[{ transcript: "What is the score?" }]] });
+        this.onend();
+      }
+    }
+    Object.defineProperty(window, "webkitSpeechRecognition", {
+      value: Speech,
+      configurable: true,
+    });
+    Object.defineProperty(window, "SpeechRecognition", {
+      value: Speech,
+      configurable: true,
+    });
+  });
+  await page.goto(url);
+  await expect(page.locator(".online")).toBeVisible({ timeout: 15000 });
+  await page
+    .getByRole("button", { name: "Sign in", exact: true })
+    .press("Enter");
+  await page.getByLabel("Display name").fill("Replay fan");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password").press("Enter");
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await page.getByRole("button", { name: /Sign out/ }).press("Enter");
+  await page.getByText("Sign in", { exact: true }).press("Enter");
+  await page.getByText(/Already registered/).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("badpassword");
+  await page.getByLabel("Password").press("Enter");
+  await expect(page.locator("dialog [role=alert]")).toBeVisible();
+  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password").press("Enter");
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await page.getByRole("button", { name: "Ask AI" }).press("Enter");
+  await page.getByRole("button", { name: "Use voice" }).press("Enter");
+  await expect(page.locator(".ask")).toContainText(/\d+\/\d+/, {
+    timeout: 12000,
+  });
+  const summaryResult = page.waitForResponse(
+    (r) => r.url().endsWith("/summary"),
+    { timeout: 12000 },
+  );
+  await page.getByText("Innings recap", { exact: true }).click();
+  expect((await summaryResult).status()).toBe(200);
+  await expect(page.locator(".ask")).toContainText(/#\d+/, { timeout: 12000 });
+  await expect(page.locator(".ask")).not.toContainText(" ? ");
+  await context.grantPermissions(["notifications"]);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.getByRole("button", { name: "Wicket alerts" }).press("Enter");
+  await expect(page.locator(".alerts")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+    { timeout: 14000 },
+  );
+  console.log("alert method", await page.locator(".alerts").innerText());
+  await page.locator(".alerts").press("Enter");
+  await expect(page.locator(".alerts")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});
+
+test("service worker requests notification from synthetic push", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["notifications"]);
+  await page.goto(url);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  const worker = context.serviceWorkers()[0];
+  await worker.evaluate(() => {
+    const sw = self as any;
+    sw.observed = [];
+    const real = sw.registration.showNotification.bind(sw.registration);
+    sw.registration.showNotification = (
+      title: string,
+      options: NotificationOptions,
+    ) => {
+      sw.observed.push({ title, body: options.body, tag: options.tag });
+      return real(title, options);
+    };
+  });
+  const cdp = await context.newCDPSession(page);
+  const registration = new Promise<string>((resolve) => {
+    cdp.on("ServiceWorker.workerRegistrationUpdated", ({ registrations }) => {
+      for (const r of registrations) {
+        if (!r.isDeleted && r.scopeURL === new URL(url).origin + "/")
+          resolve(r.registrationId);
+      }
+    });
+  });
+  await cdp.send("ServiceWorker.enable");
+  await cdp.send("ServiceWorker.deliverPushMessage", {
+    origin: new URL(url).origin,
+    registrationId: await registration,
+    data: JSON.stringify({
+      seq: 1234,
+      team: "Playwright",
+      player: "Demo",
+      runs: 21,
+      wickets: 1,
+    }),
+  });
+  await expect
+    .poll(() => worker.evaluate(() => (self as any).observed))
+    .toEqual([
+      {
+        title: "Wicket - Playwright",
+        body: "Demo out | 21/1",
+        tag: "wicket-1234",
+      },
+    ]);
+  await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.ready;
+    for (const n of await reg.getNotifications({ tag: "wicket-1234" }))
+      n.close();
+  });
+});

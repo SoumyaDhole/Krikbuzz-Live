@@ -31,3 +31,24 @@ def test_rules():
 def test_points():
     assert [points("0-5", v) for v in (5, 6, 10, 11)] == [10, 3, 3, 0]
     assert [points("11+", v) for v in (5, 6, 10, 11)] == [0, 3, 3, 10]
+
+
+def test_batting_card_and_chase():
+    from score import rebuild_card
+
+    s = start()
+    history = []
+    for event in ["wd", "nb", 4, 1, 3, "W", 0, 1]:
+        s = delivery(s, event)
+        history.append(s)
+    first = history[0]["player"]
+    assert history[0]["batting"][first] == dict(runs=0, balls=0, out=False)
+    assert s["batting"][first] == dict(runs=5, balls=3, out=True)
+    assert sum(player["runs"] for player in s["batting"].values()) == s["runs"] - 2
+    assert sum(player["balls"] for player in s["batting"].values()) == s["legal"]
+    assert s["batting"] == rebuild_card(history)
+    for _ in range(4):
+        s = delivery(s, "W")
+    chase = delivery(s, 1)
+    assert chase["innings"] == 2 and first not in chase["batting"]
+    assert sum(player["runs"] for player in chase["batting"].values()) == 1

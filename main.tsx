@@ -35,15 +35,55 @@ function App() {
   const [busy, wait] = useState(false);
   const [answer, reply] = useState("");
   const [alerts, toggle] = useState(false);
-  const enabled = useRef(false);
+  const foreground = useRef(false);
+  const [localAlerts, setLocalAlerts] = useState(false);
+  function foregroundMode(active: boolean) {
+    foreground.current = active;
+    setLocalAlerts(active);
+    toggle(active);
+  }
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    navigator.serviceWorker.ready
+      .then((reg) => reg.pushManager.getSubscription())
+      .then((sub) => toggle(Boolean(sub)))
+      .catch(() => toggle(false));
+  }, []);
   async function wickets() {
-    if (
-      !enabled.current &&
-      (await Notification.requestPermission()) !== "granted"
-    )
+    if (foreground.current) return foregroundMode(false);
+    if (!alerts && !fan) return login();
+    if (!alerts && (await Notification.requestPermission()) !== "granted")
       return warn("Allow notifications in browser settings.");
-    enabled.current = !enabled.current;
-    toggle(enabled.current);
+    act(async () => {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg?.active)
+        throw Error("Alerts are starting up. Please retry shortly.");
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        await request(path + "alerts/remove", { endpoint: sub.endpoint });
+        await sub.unsubscribe();
+        toggle(false);
+        return;
+      }
+      const { key } = await request(path + "alerts");
+      const subscription = await reg.pushManager
+        .subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: key,
+        })
+        .catch(() => null);
+      if (!subscription) {
+        foregroundMode(true);
+        return;
+      }
+      try {
+        await request(path + "alerts", subscription.toJSON());
+        toggle(true);
+      } catch (e) {
+        await subscription.unsubscribe();
+        throw e;
+      }
+    });
   }
   const [mic, listening] = useState(false);
   const [pick, save] = useState("");
@@ -51,21 +91,16 @@ function App() {
   const chat = useRef<HTMLDivElement>(null);
   const s = feed.at(-1);
   async function request(url: string, data?: object) {
-    const r = await fetch(
-      url,
-      data
-        ? {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...(fan ? { Authorization: "Bearer " + fan.token } : {}),
-            },
-            body: JSON.stringify(data),
-          }
-        : {},
-    );
+    const r = await fetch(url, {
+      method: data ? "POST" : "GET",
+      headers: {
+        ...(data ? { "Content-Type": "application/json" } : {}),
+        ...(fan ? { Authorization: "Bearer " + fan.token } : {}),
+      },
+      body: data ? JSON.stringify(data) : undefined,
+    });
     if (!r.ok) {
-      if (r.status === 401 && fan) logout();
+      if (r.status === 401 && fan && url.startsWith(path)) logout();
       const message = await r.json().catch(() => ({}));
       throw Error(
         typeof message.detail === "string"
@@ -86,6 +121,11 @@ function App() {
       retry: number,
       cursor = 0,
       delay = 500;
+    const offline = () => {
+      connect("Offline");
+      ws?.close();
+    };
+    window.addEventListener("offline", offline);
     window.addEventListener("online", resume);
     function resume() {
       if (!ws || ws.readyState >= 2) {
@@ -95,7 +135,7 @@ function App() {
     }
     const again = () => {
       if (closed) return;
-      connect("Reconnecting");
+      connect(navigator.onLine ? "Reconnecting" : "Offline");
       retry = window.setTimeout(start, delay);
       delay = Math.min(8000, delay * 2);
     };
@@ -106,10 +146,29 @@ function App() {
         if (!cursor) {
           cursor = m.seq;
           setFeed(m.feed);
-        } else
+        } else {
+          // Repair the entire missed sequence before opening a new socket. The
+          // server will replay anything committed while this request was in flight.
+          let recovered: Ball[] = [];
+          if (m.seq > cursor) {
+            connect("Replaying");
+            recovered = (await request(path + "balls?since=" + cursor)).balls;
+            if (closed) return;
+            let high = cursor;
+            for (const b of recovered) {
+              if (b.seq !== high + 1) throw Error("Replay interrupted");
+              high = b.seq;
+            }
+            if (high < m.seq) throw Error("Incomplete replay");
+            cursor = high;
+          }
           setFeed((old) =>
-            old.map((b) => m.feed.find((f: Ball) => f.seq === b.seq) || b),
+            recovered.reduce(
+              append<Ball>,
+              old.map((b) => m.feed.find((f: Ball) => f.seq === b.seq) || b),
+            ),
           );
+        }
         setMessages(m.chat);
         setLeaders(await request(path + "leaderboard"));
         if (closed) return;
@@ -121,6 +180,7 @@ function App() {
           connect("Live");
         };
         ws.onclose = again;
+        ws.onerror = () => ws.close();
         ws.onmessage = ({ data }) => {
           const e = JSON.parse(data);
           if (e.type === "ball" && e.seq > cursor) {
@@ -129,18 +189,19 @@ function App() {
               return;
             }
             if (
-              enabled.current &&
+              foreground.current &&
               e.event === "W" &&
               Date.now() - Date.parse(e.at) < 5000
             ) {
               navigator.serviceWorker.ready
                 .then((reg) =>
-                  reg.showNotification("Wicket ? " + e.team, {
-                    body: e.player + " out - " + e.runs + "/" + e.wickets,
-                    tag: "wicket" + e.seq,
+                  reg.showNotification("Wicket - " + e.team, {
+                    icon: "/icon192.png",
+                    body: e.player + " out | " + e.runs + "/" + e.wickets,
+                    tag: "wicket-" + e.seq,
                   }),
                 )
-                .catch(() => warn("Wicket alert unavailable"));
+                .catch(() => warn("Wicket notifications unavailable."));
             }
             if (e.cycle !== m.cycle) {
               m.cycle = e.cycle;
@@ -165,6 +226,7 @@ function App() {
     }
     start();
     return () => {
+      window.removeEventListener("offline", offline);
       window.removeEventListener("online", resume);
       closed = true;
       clearTimeout(retry);
@@ -179,7 +241,9 @@ function App() {
   }, [messages, tab]);
   function voice() {
     if (!fan) return login();
-    const recognition = new (window as any).webkitSpeechRecognition();
+    const win = window as any;
+    const Recognition = win.SpeechRecognition || win.webkitSpeechRecognition;
+    const recognition = new Recognition();
     recognition.lang = "en-IN";
     recognition.onresult = (event: any) => {
       const question = event.results[0][0].transcript;
@@ -189,8 +253,13 @@ function App() {
     };
     recognition.onerror = () => warn("Voice unavailable. Type your question.");
     recognition.onend = () => listening(false);
-    recognition.start();
-    listening(true);
+    try {
+      listening(true);
+      recognition.start();
+    } catch {
+      listening(false);
+      warn("Voice unavailable. Type your question.");
+    }
   }
   function login() {
     warn("");
@@ -252,16 +321,32 @@ function App() {
       </header>
       <main>
         <div className="title">
-          {"Notification" in window && "serviceWorker" in navigator && (
-            <button className="alerts" aria-pressed={alerts} onClick={wickets}>
-              {alerts ? "Alerts on" : "Wicket alerts"}
-            </button>
-          )}
+          {"Notification" in window &&
+            "PushManager" in window &&
+            "serviceWorker" in navigator && (
+              <button
+                className="alerts"
+                disabled={busy}
+                aria-pressed={alerts}
+                onClick={wickets}
+              >
+                {localAlerts
+                  ? "Tab alerts on"
+                  : alerts
+                    ? "Push on"
+                    : "Wicket alerts"}
+              </button>
+            )}
           <h1>Match centre</h1>
           <span role="status" className={status === "Live" ? "online" : ""}>
             {status}
           </span>
         </div>
+        {localAlerts && (
+          <p role="status">
+            Browser push unavailable. Keep this tab open for wicket alerts.
+          </p>
+        )}
         {!s ? (
           <p>Loading simulated match… {status}</p>
         ) : (
@@ -314,7 +399,7 @@ function App() {
             </section>
             <div className="grid">
               <article>
-                <nav>
+                <nav aria-label="Match features">
                   {tabs.map((t) => (
                     <button
                       key={t}
@@ -329,12 +414,17 @@ function App() {
                   ))}
                 </nav>
                 {tab === tabs[0] ? (
-                  <div className="feed">
+                  <div
+                    className="feed"
+                    aria-label="Deliveries, newest first"
+                    role="region"
+                    tabIndex={0}
+                  >
                     {feed
                       .slice()
                       .reverse()
                       .map((b) => (
-                        <div className="row" key={b.seq}>
+                        <div className="row" data-seq={b.seq} key={b.seq}>
                           <small>
                             {b.innings} · {b.overs}
                           </small>
@@ -354,7 +444,13 @@ function App() {
                 ) : (
                   <>
                     {tab === tabs[1] ? (
-                      <div ref={chat} className="chat">
+                      <div
+                        ref={chat}
+                        className="chat"
+                        role="log"
+                        aria-label="Recent messages"
+                        tabIndex={0}
+                      >
                         {!messages.length && "Start the conversation."}
                         {messages.map((m) => (
                           <p key={m.id}>
@@ -400,7 +496,8 @@ function App() {
                         >
                           Innings recap
                         </button>
-                        {"webkitSpeechRecognition" in window && (
+                        {("SpeechRecognition" in window ||
+                          "webkitSpeechRecognition" in window) && (
                           <button disabled={mic || busy} onClick={voice}>
                             {mic ? "Listening..." : "Use voice"}
                           </button>
@@ -464,6 +561,35 @@ function App() {
                   </div>
                   <p>Exact +10 pts　·　Adjacent +3 pts</p>
                 </article>
+                {s.batting && (
+                  <article className="card">
+                    <h2>Batting</h2>
+                    <table className="batters">
+                      <caption>
+                        {s.team} / Innings {s.innings}
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Player</th>
+                          <th scope="col">Runs</th>
+                          <th scope="col">Balls</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(s.batting).map(([name, t]) => (
+                          <tr key={name}>
+                            <th scope="row">
+                              {name}
+                              {t.out ? " (out)" : ""}
+                            </th>
+                            <td>{t.runs}</td>
+                            <td>{t.balls}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </article>
+                )}
                 <article className="card">
                   <h2>Leaderboard</h2>
                   {!leaders.length && <p>Waiting for the first scored pick.</p>}

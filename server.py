@@ -1,3 +1,4 @@
+from fastapi import Response
 from fastapi.responses import StreamingResponse
 import asyncio, os, time, json, random, logging
 from contextlib import asynccontextmanager
@@ -8,8 +9,9 @@ from fastapi.security import HTTPBearer
 from pydantic import BaseModel, Field
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from score import delivery, start, upcoming, points, BUCKETS
+from score import rebuild_card, delivery, start, upcoming, points, BUCKETS
 import ai
+import alerts
 
 secret = os.environ["JWT_SECRET"]
 hasher = PasswordHasher()
@@ -31,7 +33,7 @@ async def configure(db):
 
 async def notify(event):
     try:
-        await cache.publish("demo", json.dumps(event))
+        await asyncio.wait_for(cache.publish("demo", json.dumps(event)), 0.15)
     except Exception as error:
         logging.error("Realtime publish failed %s", type(error).__name__)
 
@@ -69,6 +71,14 @@ async def tick(force=False):
         )
         if not old:
             return
+        if "batting" not in old:
+            # The first post-upgrade tick may be part-way through an old innings.
+            rows = await db.fetch(
+                "select data from balls where match='demo' and cycle=$1 and data->>'innings'=$2 order by seq",
+                old["cycle"],
+                str(old["innings"]),
+            )
+            old["batting"] = rebuild_card(row["data"] for row in rows)
         s = delivery(
             old,
             random.Random(old["seq"]).choices(
@@ -97,6 +107,7 @@ async def tick(force=False):
                     bucket,
                     points(bucket, s["overRuns"]),
                 )
+    alerts.enqueue(s)
     await notify(dict(type="ball", **s))
     if s["complete"] or old["cycle"] != s["cycle"]:
         await notify(
@@ -144,6 +155,7 @@ async def lifespan(app):
         asyncio.create_task(supervise(job, *args))
         for job, args in [
             (listen, ()),
+            (alerts.dispatch, (pool,)),
             (simulate, ()),
             (ai.comment, (pool, notify)),
         ]
@@ -161,13 +173,15 @@ app = FastAPI(lifespan=lifespan)
 
 
 @app.get("/api/health")
-async def health():
+async def health(response: Response):
     s = await current()
     if (
         not s.get("at")
         or time.time() - datetime.fromisoformat(s["at"]).timestamp() > 15
     ):
         raise HTTPException(503, "Stale feed")
+    response.headers["X-Score-Time"] = str(time.time_ns())
+    response.headers["Cache-Control"] = "no-store"
     return {"status": "ok"}
 
 
@@ -296,27 +310,34 @@ async def history(since: int = 0):
 async def stream(ws: WebSocket, matchId: str, since: int = 0):
     if matchId != "demo" or since < 0:
         return await ws.close(code=1008)
-    if since > (await current())["seq"]:
-        return await ws.close(code=1008)
     await ws.accept()
     queue = asyncio.Queue(128)
     clients.add(queue)
     try:
+        # Register first. Replay up to the initial watermark before processing
+        # notifications buffered while PostgreSQL was sending the backlog.
+        high = (await current())["seq"]
+        if since > high:
+            await ws.close(code=1008)
+            return
         while True:
+            while since < high:
+                batch = await replay(since, min(high, since + 250))
+                if not batch:
+                    return
+                for ball in batch:
+                    await asyncio.wait_for(ws.send_json(ball), 3)
+                    since = ball["seq"]
             try:
                 event = await asyncio.wait_for(queue.get(), 0.55)
             except TimeoutError:
-                event = {}
+                # A commit can survive a crash before publish.
+                high = (await current())["seq"]
+                continue
             if event is None:
                 break
-            if not event or event["type"] == "ball":
-                high = event.get("seq") or (await current())["seq"]
-                if high > since:
-                    for ball in await replay(since, min(high, since + 250)):
-                        await asyncio.wait_for(ws.send_json(ball), 3)
-                        since = ball["seq"]
-                    if since < high:
-                        queue.put_nowait({})
+            if event["type"] == "ball":
+                high = max(high, event["seq"])
             else:
                 await asyncio.wait_for(ws.send_json(event), 3)
     except (WebSocketDisconnect, TimeoutError, asyncio.QueueFull):
@@ -442,3 +463,21 @@ async def summary(user=Depends(fan)):
         report = await ai.summarize([r["data"] for r in rows])
     await cache.set(key, json.dumps(report), ex=1800)
     return report
+
+
+@app.get(prefix + "/alerts", dependencies=[Depends(match)])
+async def push_key():
+    return {"key": alerts.public_key()}
+
+
+@app.post(prefix + "/alerts", dependencies=[Depends(match)])
+async def enable_alerts(body: alerts.Subscription, user=Depends(fan)):
+    await alerts.subscribe(pool, user["id"], body)
+    return {"enabled": True}
+
+
+@app.post(prefix + "/alerts/remove", dependencies=[Depends(match)])
+async def remove_alerts(body: alerts.Endpoint):
+    # Possession of the private push endpoint suffices to opt out after logout.
+    await pool.execute("delete from wicket_alerts where endpoint=$1", body.endpoint)
+    return {"enabled": False}

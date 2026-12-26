@@ -1,5 +1,5 @@
 from datetime import datetime
-import asyncio, asyncpg, json
+import asyncio, asyncpg, json, os
 from ai import EVENTS
 from score import points
 
@@ -7,14 +7,40 @@ from score import points
 async def run():
     db = await asyncpg.connect(database="krikbuzz")
     size = await db.fetchval("select pg_total_relation_size('balls')")
-    items = await db.fetch("select data,line from balls order by seq")
+    # A fixed prefix keeps the continuity audit inexpensive as the log grows.
+    until = await db.fetchval("select max(seq) from balls where match='demo'")
+    since = max(0, until - int(os.getenv("SAMPLE_SIZE", "5000")))
+    if since:
+        since = await db.fetchval(
+            "select min(seq)-1 from balls where cycle=(select cycle from balls where seq=$1 and match='demo') and match='demo'",
+            since + 1,
+        )
+    items = await db.fetch(
+        "select data,line from balls where match='demo' and seq>$1 and seq<=$2 order by seq",
+        since,
+        until,
+    )
     cutoff = len(items) - 10
     times = []
     totals = {}
     settled = {}
+    cards = 0
+    aggregated = {}
     for n, row in enumerate(items, 1):
         b = json.loads(row["data"])
-        assert b["seq"] == n
+        assert b["seq"] == since + n
+        totals_for_player = aggregated.setdefault((b["cycle"], b["innings"]), {})
+        player_stats = totals_for_player.setdefault(
+            b["player"], dict(runs=0, balls=0, out=False)
+        )
+        player_stats["runs"] += b["bat"]
+        player_stats["balls"] += int(b["event"] not in ("wd", "nb"))
+        player_stats["out"] = b["event"] == "W"
+        if "batting" in b:
+            assert b["batting"] == totals_for_player
+            assert b["legal"] == sum(a["balls"] for a in totals_for_player.values())
+            assert b["wickets"] == sum(a["out"] for a in totals_for_player.values())
+            cards += 1
         times.append(datetime.fromisoformat(b["at"]))
         if not row["line"]:
             assert n > cutoff
@@ -27,13 +53,20 @@ async def run():
         totals[key] = totals.get(key, 0) + b["added"]
         if b["complete"]:
             settled[key] = totals[key]
+    print("batting cards independently verified", cards)
     count = 0
-    for row in await db.fetch("select * from picks"):
+    for row in await db.fetch(
+        "select * from picks where cycle between $1 and $2",
+        min(k[0] for k in totals),
+        max(k[0] for k in totals),
+    ):
         key = row["cycle"], row["innings"], row["over_no"]
         if key in settled:
             assert row["points"] == points(row["bucket"], settled[key])
             count += 1
-        else:
+        elif (row["cycle"], row["innings"], row["over_no"]) in totals and row[
+            "cycle"
+        ] < max(k[0] for k in totals):
             assert row["points"] is None
     print(
         "scored correctly",
@@ -45,7 +78,7 @@ async def run():
         "pending",
         sum(not r["line"] for r in items),
         "bytes per row",
-        size / len(items),
+        size / until,
     )
     print(
         "intervals above 3s including maintenance",

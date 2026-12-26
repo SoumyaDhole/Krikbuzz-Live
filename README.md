@@ -8,7 +8,13 @@ An always-running simulated cricket match. Watch without an account. Use Sign in
 
 Pune Kites face Goa Tide in two five-over innings. A new cycle starts after a result. Sequence numbers continue across cycles. Pick the **next** over before it starts. Exact predictions earn 10 points, adjacent predictions earn 3, others earn 0. Settlement requires a complete over. Extras count. See [simulation rules](DECISIONS.md).
 
-Open Commentary for generated lines, Fan chat for moderated messages, or Ask AI for the five supported queries and the latest completed innings recap. Audio input depends on browser speech support. The offline view shows a saved score and time. Wicket notifications need browser permission and an open live page.
+Open Commentary for generated lines, Fan chat for moderated messages, or Ask AI for the five supported queries and the latest completed innings recap. Audio input depends on browser speech support. The offline view shows a saved score and time.
+
+## Browser features
+
+The current innings batting table shows runs from the bat, legal balls faced and dismissal status. Use Tab to focus the delivery feed. Disconnect for a few deliveries and restore the network to watch the browser repair its sequence from REST before resuming native WebSockets. Save this site as an app on supported platforms for the offline scorecard. The timestamp identifies the saved copy.
+
+For wicket alerts, sign in, select Wicket alerts and grant notification permission. **Push on** indicates a browser subscription. **Tab alerts on** indicates the browser could not register with a push provider. Keep that tab open. Press the same button to opt out. Voice requires a supported speech recognition API and microphone permission, and may use the browser's cloud recognition service.
 
 ## Reproduce
 
@@ -25,6 +31,26 @@ uvicorn server:app --host 127.0.0.1 --port 8311 --workers 2
 ~~~
 
 Serve dist through nginx using nginx.conf as the production example. Adjust hostname, certificate paths, upstream and static root for your host. Use HTTPS and WSS on the same origin. The server requires PostgreSQL, Redis and JWT_SECRET. Real model credentials are required for AI. The score clock is independent of AI.
+
+### Optional Web Push deployment
+
+Run the following once in a new installation. The service account needs read access to the key.
+
+~~~sh
+umask 077
+python - <<'PY'
+from pathlib import Path
+from py_vapid import Vapid
+path=Path.home()/'.config'/'krikbuzz-live'/'webpush.pem'
+path.parent.mkdir(parents=True,exist_ok=True)
+if not path.exists():
+    k=Vapid()
+    k.generate_keys()
+    k.save_key(str(path))
+PY
+~~~
+
+Set VAPID_FILE to the private PEM path outside this repository. Set VAPID_SUBJECT to the HTTPS service origin. Use the same signing identity on both workers. Bounds, delivery lifecycle and the measured browser limitation are in DECISIONS.md and TEST_MATRIX.md.
 
 ## API
 
@@ -44,11 +70,14 @@ All match routes below use the prefix `/api/matches/demo`. Public signup always 
 | GET /summary | Authenticated recap with summary and highlights |
 | POST /simulate | Admin bearer only. Advances one delivery. |
 
+GET /alerts returns a public application key. POST /alerts registers the signed-in browser subscription using endpoint and keys. POST /alerts/remove opts out by private endpoint. Keep subscription URLs private.
+
 Native `/ws?matchId=demo&since=100` returns JSON with type ball and seq 101 onwards. Read runs, wickets, innings, over, overs, legal, rate, event, player and cycle. Extras are wd and nb. W denotes a wicket. A line can be pending. Commentary updates attach by seq. Chat uses message id. Leaderboard carries leaders. Only balls move the cursor.
 
 ## Checks
 
 ~~~sh
+# With TEST_DATABASE_URL set, tests include isolated PostgreSQL schema checks.
 python -m pytest -q
 npm test
 npm run build

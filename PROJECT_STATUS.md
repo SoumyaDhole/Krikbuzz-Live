@@ -11,4 +11,10 @@ Read Krikbuzz_Live_Codex_Blueprint.md before resuming. Participant leads and own
 Monitoring uses systemd locally and scheduled public checks through 31 January. Verify the AWS credit expiry and current balance in billing once the profile is refreshed. No competition submission.
 
 
-Final verification. Deployed 378a97de08e47e78cc52dba7bc194a62b9a82799. 50-client sample maximum 106 ms. Redis worker split confirmed with OS sockets. Live leaderboard agreed with REST. All first 451 lines committed at sample. Host checks active. AWS CLI remains expired. Report and draft in REPORT.md.
+Initial verification. Deployed 378a97de08e47e78cc52dba7bc194a62b9a82799. 50-client sample maximum 106 ms. Redis worker split confirmed with OS sockets. Live leaderboard agreed with REST. All first 451 lines committed at sample. Host checks active. AWS CLI remains expired. Report and draft in REPORT.md.
+
+## Follow-up, 27 December IST
+
+- Independently confirmed EC2 class and region. AWS credentials remain expired.
+- Added persisted batting cards, bounded Redis publication, explicit socket high-water replay, HTTP browser catch-up, isolated PostgreSQL contract tests, VAPID Web Push and an installable scorecard manifest. Alembic revision alerts is live. Browser summary now includes bearer credentials. The opt-in push API is live, provider enrollment unavailable in headless Chromium, tab fallback and synthetic service worker delivery tested.
+- On EC2 13 Python tests passed. All five live Playwright flows passed. The initial external raw-clock timing attempt failed the lower bound. The calibrated external rerun passed with 50 simultaneous clients and ten reconnects. See TEST_MATRIX.md. UTC heartbeat, systemd service and daily checks active. Waiting on AWS login for current balance and expiry evidence.

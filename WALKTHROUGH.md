@@ -15,3 +15,11 @@ Allow 20 minutes. Only describe work you can explain and verify. Read the bluepr
 **16–18 minutes.** Use offline reload for the saved score. Restore network. Explain that two workers on one VM provide process fan-out. PostgreSQL coordinates a single simulation. Discuss the measured socket delay, host clock, inference usage and failure budget from TEST_MATRIX.md.
 
 **18–20 minutes.** Show the score tests, frontend race fix and deployment service. Explain infrastructure limits and the next design for 100,000 fans. Describe participant decisions and AI-authored work accurately. Review all code yourself before submitting.
+
+
+## Questions to prepare
+
+- Why do legal balls differ from rows? Explain extra delivery treatment and compare a player's batting card against the raw data. In measure.py, each stored card is checked against independently aggregated bat runs, legal balls and wickets.
+- How would you detect a clock error? Explain the negative raw client reading and HTTP timing envelope in load_test.py. The measured interval includes time between the pre-insert stamp and the PostgreSQL commit.
+- Where might browser push fail? Open the refresh-safe account flow, then the alert toggle. Inspect the manifest and active service worker. Explain provider enrollment versus the tab fallback. Only show actual alerts on a compatible device opted in by the participant. The synthetic test validates a worker call.
+- What was the recap bug? Inspect the GET /summary bearer header, then explain why role and token checks are server-side. State that the browser automation caught the missing header, and demonstrate the returned three delivery references.

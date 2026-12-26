@@ -18,6 +18,7 @@ def start(cycle=1, seq=0, target=None):
         cycle=cycle,
         innings=2 if target else 1,
         target=target,
+        batting={},
         runs=0,
         wickets=0,
         legal=0,
@@ -75,6 +76,8 @@ def delivery(last, event):
         started=not complete,
     )
     s["rate"] = round(s["runs"] * 6 / legal, 2) if legal else 0
+    # Copy both levels so historic score snapshots cannot change on later balls.
+    s["batting"] = record_batter(s.get("batting", {}), s)
     if wicket:
         a = s["wickets"] + 1
     if bat % 2:
@@ -89,3 +92,23 @@ def delivery(last, event):
         diff = s["runs"] - s["target"] + 1
         s["result"] = "Tie" if not diff else TEAMS[int(diff > 0)] + " win"
     return s
+
+
+def record_batter(card, ball):
+    name = ball["player"]
+    old = card.get(name, {"runs": 0, "balls": 0})
+    return {
+        **card,
+        name: {
+            "runs": old["runs"] + ball["bat"],
+            "balls": old["balls"] + int(not ball["extra"]),
+            "out": ball["event"] == "W",
+        },
+    }
+
+
+def rebuild_card(events):
+    card = {}
+    for ball in events:
+        card = record_batter(card, ball)
+    return card

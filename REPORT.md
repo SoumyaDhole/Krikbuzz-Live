@@ -10,9 +10,13 @@ The existing Ubuntu instance runs PostgreSQL, Redis, nginx, two app workers and 
 
 At 2.75 seconds per ball the upper estimate is about 31,419 rows/day or 1.13 million over 36 days. At 451 rows, the delivery relation with indexes used 425,984 bytes and the usage ledger 163,840 bytes. Linear projection for those two relations is about 1.38 GiB. The root volume had 26 GiB free. Chat growth, WAL, index bloat, logs and other applications are additional. The host had roughly 1.2 GiB available RAM at a spot check.
 
-Last supplied AWS credit balance was $101.37. The AWS CLI session expired. Current EC2 type, region, credit applicability, expiry, plan, taxes, competing charges, overage controls and available balance could not be independently established. Illustratively at $0.0224 per hour in Mumbai for a t3.small plus $0.005 per hour for one public IPv4, 864 hours cost about $23.67 before disk, tax, data, CPU surcharges or other usage. See [instance price reference](https://cloud-credits.org/prices/ec2/t3-small/ap-south-1) and [AWS VPC pricing](https://aws.amazon.com/vpc/pricing/). Existing resources remain running. No new paid services were ordered.
+Last supplied AWS credit balance was $101.37. The AWS CLI session expired. The host identified itself as t3.small in ap-south-1. Credit applicability, expiry, plan, taxes, competing charges, overage controls and available balance could not be independently established. Illustratively at $0.0224 per hour in Mumbai for a t3.small plus $0.005 per hour for one public IPv4, 864 hours cost about $23.67 before disk, tax, data, CPU surcharges or other usage. See [instance price reference](https://cloud-credits.org/prices/ec2/t3-small/ap-south-1) and [AWS VPC pricing](https://aws.amazon.com/vpc/pricing/). Existing resources remain running. No new paid services were ordered.
 
 See [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) for daily allowance and token conversion. Current rates are used as fallback meter estimates. The ledger gates attempts and reserves budget before inference. Measured usage is a sample. Frequent failures, other applications sharing quota or traffic beyond the local limits can delay commentary and temporarily reject AI features. No paid overage was enabled.
+
+## Additional verification
+
+An independent Windows client used public WSS and HTTPS clock bounds for 50 simultaneous clients. The highest observed upper delay across live samples was 613.26 ms. Every sequence matched through reconnects. A release restart caused a 3.507 second interval. Voice routing and the wicket notification handler passed with simulated browser inputs. A real push-provider round trip to a physical device and microphone capture remain unverified. See TEST_MATRIX.md for the revised test runs.
 
 ## Operations
 
