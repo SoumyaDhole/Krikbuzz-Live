@@ -1,2 +1,28 @@
 # Architecture
-React → nginx → FastAPI → PostgreSQL. Redis coordinates live updates. Workers AI runs outside the simulator transaction.
+
+```mermaid
+flowchart LR
+  Fan[React browser] -->|HTTPS and WSS| Edge[nginx]
+  Edge --> A[ASGI worker A]
+  Edge --> B[ASGI worker B]
+  A <--> R[(Redis)]
+  B <--> R
+  A --> P[(PostgreSQL)]
+  B --> P
+  A --> AI[Workers AI]
+  B --> AI
+```
+
+## Ordering and durability
+
+The simulator uses a reproducible random draw keyed by previous seq. An eligible timer locks the match row, runs the pure scoring transition, inserts the delivery and pending commentary, advances the due time and settles completed overs with conditional updates. Only then does it publish. The prediction transaction locks the same row. The primary key includes fan, cycle, innings and over.
+
+Every socket has a bounded 128-entry queue registered before replay starts. Redis wakes both workers. The sequence on a wakeup is a high-water mark. The socket reads PostgreSQL in ordered pages of 250, including gaps, and advances only after sending. Idle sockets check committed state every 550 ms to repair missed publications. Concurrent live wakeups can repeat a high-water mark safely. Queue overflow or stalled sends disconnect slow consumers. The browser resumes at the last applied sequence and rejects gaps. REST streams pages through a fixed snapshot maximum. Commentary, leaderboard and chat use separate event types. Refreshing the match returns recent messages, score and completed lines.
+
+## AI and storage
+
+Each worker claims a pending delivery with FOR UPDATE SKIP LOCKED. Generated text must match the delivery outcome before publication. Provider failure leaves the row pending with retry backoff. Interactive AI has separate concurrency limits. Moderation holds the fan row through approval and insertion. Failed moderation admits nothing. The AI usage ledger reserves capacity under a database advisory lock, records real tokens and provider neurons where returned, and conservatively retains estimates on failed calls. UTC budget cutoffs are 8,800 combined and 2,800 interactive. Other account workloads and context size can affect actual headroom.
+
+## Scaling
+
+Two processes share one machine, database, Redis and network. With 100,000 fans the first bottlenecks would be per-socket database polling, TLS connections, egress and per-client JSON serialization. A larger design would cache each committed block once per node, shard fan-out by game, keep edge connection cursors, use a durable event stream and read replicas for paged catch-up, partition delivery history and separately budget interactive AI. Test across regions before claiming that capacity.
