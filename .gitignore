@@ -1,0 +1,11 @@
+.env
+*.pem
+.venv/
+node_modules/
+dist/
+__pycache__/
+.*_cache/
+*.zip
+*.tar
+test-results/
+*.tsbuildinfo

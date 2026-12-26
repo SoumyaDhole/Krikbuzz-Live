@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+asyncpg
+redis
+argon2-cffi
+pyjwt
+httpx
+pytest
+pytest-asyncio
+ruff
+sqlalchemy
+alembic
