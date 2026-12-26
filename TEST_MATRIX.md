@@ -41,3 +41,11 @@ G1 verified across two workers on one EC2 machine. G2 verified on live stored in
 - First external timing attempt used raw client UTC and returned a negative sample. The updated public load_test.py brackets EC2 UTC via five HTTPS health requests before and after the run. It compares the narrowest round trip from each group to the client monotonic clock. The maximum possible offset across both bounds is applied to every receipt. This assumes stable clocks between probes. Health JSON is unchanged. The server responds with a separate X-Score-Time nanosecond header.
 - From Windows via the deployed public hostname the clock envelope measured 25.24 ms. For 50 sockets the upper median was 60.14 ms and upper maximum 95.97 ms over 250 observations. Across 520 observations for the 40 uninterrupted sockets the upper maximum was 613.26 ms. Ten clients replayed after nine seconds offline. REST and sockets agreed. Longest interval was 2.823 s. The last delivery was pending at that snapshot.
 - Provider usage at the later sample recorded 81.3637 neurons for 627 commentary calls. About 4,077 per day at configured cadence. Retry, chat, summary, Ask and other account workloads add to this.
+
+## AI budget concurrency, 27 December IST
+
+The complete PostgreSQL run passed 14/14 after adding a quota regression. With 2,798 interactive neurons consumed, six parallel advisory-locked reservations permitted exactly one new chat attempt. The five other attempts stopped at the budget check. Timed-out transport retained the reservation. Commentary remained eligible. Reconciliation replaced the estimate with 0.13, the previous day stayed separate, and the total ceiling refused another attempt.
+
+EC2 EXPLAIN ANALYZE showed the old query reading 1,192 usage rows in 0.965 ms, 22 buffer hits. The new UTC key read used the primary index in 0.017 ms with 2 hits. These are two individual warm database observations. Reservation writes also maintain the rollup. After migration both total and interactive counters agreed with a full ledger sum to seven decimal places.
+
+The live sample at seq 1,075 had complete commentary, no pending line, 447 independently verified batting cards and 17 correctly settled picks. Cadence records included another 3.191 s service restart interval.

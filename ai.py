@@ -23,14 +23,22 @@ async def generate(kind, prompt, limit=12):
     start = time.monotonic()
     async with meter.acquire() as db, db.transaction():
         await db.execute("select pg_advisory_xact_lock(92239)")
-        total, interactive = await db.fetchrow("""
-        select coalesce(sum(cost),0),coalesce(sum(cost) filter(where kind!='ball'),0)
-        from (select kind,coalesce(neurons,input*0.001542+output*0.010158) cost from usage_log
-        where at>=date_trunc('day',clock_timestamp())) budget""")
-        if total >= 8800 or (kind != "ball" and interactive >= 2800):
+        today = await db.fetchval("select clock_timestamp()")
+        daily = await db.fetchrow(
+            "select total,interactive from ai_daily where day=($1::timestamptz at time zone 'UTC')::date",
+            today,
+        )
+        total, interactive = daily or (0, 0)
+        # Hold the fallback estimate even on timeout. A completed response
+        # reconciles the same ledger row against Cloudflare's token usage.
+        reservation = 512 * 0.001542 + 64 * 0.010158
+        if total + reservation > 8800 or (
+            kind != "ball" and interactive + reservation > 2800
+        ):
             raise HTTPException(503, "Daily AI budget reached")
-        stamp = await db.fetchval(
-            "insert into usage_log(at,kind,input,output,ok,ms) values(clock_timestamp(),$1,512,64,false,0) returning at",
+        request_id = await db.fetchval(
+            "insert into usage_log(at,kind,input,output,ok,ms) values($1,$2,512,64,false,0) returning request_id",
+            today,
             kind,
         )
     try:
@@ -57,8 +65,8 @@ async def generate(kind, prompt, limit=12):
             out = result["choices"][0]["message"]["content"].strip()
             usage = result["usage"]
         await meter.execute(
-            "update usage_log set input=$2,output=$3,ok=true,ms=$4,neurons=$5 where at=$1",
-            stamp,
+            "update usage_log set input=$2,output=$3,ok=true,ms=$4,neurons=$5 where request_id=$1",
+            request_id,
             usage["prompt_tokens"],
             usage["completion_tokens"],
             int((time.monotonic() - start) * 1000),

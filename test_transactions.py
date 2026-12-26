@@ -175,3 +175,50 @@ async def test_subscription_limit_and_opt_out(demo, monkeypatch):
     assert full.value.status_code == 429
     await server.remove_alerts(Endpoint(endpoint=sub.endpoint[:-1]))
     assert await server.pool.fetchval("select count(*) from wicket_alerts") == 1
+
+
+async def test_rollup_caps_parallel_requests_and_separates_days(demo, monkeypatch):
+    server, _, _ = demo
+    import runpy
+
+    migration = runpy.run_path("migrations/versions/ai_daily.py")
+    commands = []
+    monkeypatch.setattr(migration["op"], "execute", commands.append)
+    migration["upgrade"]()
+    db = server.pool
+    monkeypatch.setattr(server.ai, "meter", db)
+    await db.execute("alter table usage_log add column neurons double precision")
+    await db.execute(
+        "insert into usage_log(at,kind,neurons) values(clock_timestamp()-interval '1 day','ball',8500),(clock_timestamp(),'ask',2798)"
+    )
+    async with db.acquire() as conn, conn.transaction():
+        for sql in commands:
+            await conn.execute(sql)
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "fixture")
+    monkeypatch.setenv("CLOUDFLARE_MODEL", "fixture")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "fixture")
+
+    async def timeout(*args, **kwargs):
+        raise TimeoutError()
+
+    monkeypatch.setattr(server.ai.httpx.AsyncClient, "post", timeout)
+    errors = await asyncio.gather(
+        *(server.ai.generate("chat", "hi") for _ in range(6)), return_exceptions=True
+    )
+    assert all(e.status_code == 503 for e in errors)
+    assert await db.fetchval("select count(*) from usage_log where kind='chat'") == 1
+    # Room for commentary is independent of the interactive allowance.
+    with pytest.raises(HTTPException):
+        await server.ai.generate("ball", "test")
+    await db.execute(
+        "update usage_log set neurons=0.13,input=50,output=4,ok=true where kind='ball' and ok=false"
+    )
+    today = await db.fetchrow("select * from ai_daily order by day desc limit 1")
+    assert today["interactive"] == pytest.approx(2798 + 512 * 0.001542 + 64 * 0.010158)
+    assert today["total"] == pytest.approx(today["interactive"] + 0.13)
+    assert await db.fetchval("select total from ai_daily order by day limit 1") == 8500
+    await db.execute(
+        "insert into usage_log(at,kind,neurons) values(clock_timestamp(),'ball',6000)"
+    )
+    with pytest.raises(HTTPException, match="Daily AI budget"):
+        await server.ai.generate("ball", "test")

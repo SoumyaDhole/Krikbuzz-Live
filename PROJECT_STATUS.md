@@ -20,3 +20,8 @@ Initial verification. Deployed 378a97de08e47e78cc52dba7bc194a62b9a82799. 50-clie
 - On EC2 13 Python tests passed. All five live Playwright flows passed. The initial external raw-clock timing attempt failed the lower bound. The calibrated external rerun passed with 50 simultaneous clients and ten reconnects. See TEST_MATRIX.md. UTC heartbeat, systemd service and daily checks active. Waiting on AWS login for current balance and expiry evidence.
 
 Deployed release c825abad0e676358dc5ae5d1bdd2946de3f98ea6. Service, health timer, PostgreSQL, Redis and TLS proxy active. 985 contiguous deliveries, zero pending at snapshot, 357 batting cards and 17 settled picks checked, 691 metered ball calls. The Ask and recap live browser flow passed. Physical device push transport and actual speech remain device-dependent. Current AWS account credit amount and date require an AWS session. No competition entry was submitted.
+
+## Daily AI ledger update
+
+- Applied revision ai_daily on the demo, deployed the usage gate and reconciled the billable usage and interactive subtotals against the source records. Both matched. Fresh model-generated lines committed after restart. 14/14 server checks passed in isolated schemas on the project database.
+- Observed all 1,075 stored deliveries had valid commentary, 447 batting records and 17 settled picks matched independent delivery aggregation. Latest deployment incurred a 3.191 s maintenance interval. Public health returned ok. User profile authentication is still expired on AWS. Monitoring and service recovery remain active.
