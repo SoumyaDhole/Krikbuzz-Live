@@ -2,7 +2,7 @@
 
 [Live match](https://krikbuzz.13-233-154-255.sslip.io/) · [Public GitHub](https://github.com/SoumyaDhole/Krikbuzz-Live) · [Evidence](TEST_MATRIX.md) · [Rehearsal](WALKTHROUGH.md)
 
-Deployed application commit [378a97de](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/378a97de08e47e78cc52dba7bc194a62b9a82799). The public links point to the same deployment used for the network checks. The participant owns review, the personal walkthrough and competition submission.
+Deployed application commit [c825abad](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/c825abad0e676358dc5ae5d1bdd2946de3f98ea6). The public links point to the same deployment used for the network checks. The participant owns review, the personal walkthrough and competition submission.
 
 ## Through 31 January 2027
 
@@ -10,9 +10,13 @@ The existing Ubuntu instance runs PostgreSQL, Redis, nginx, two app workers and 
 
 At 2.75 seconds per ball the upper estimate is about 31,419 rows/day or 1.13 million over 36 days. At 451 rows, the delivery relation with indexes used 425,984 bytes and the usage ledger 163,840 bytes. Linear projection for those two relations is about 1.38 GiB. The root volume had 26 GiB free. Chat growth, WAL, index bloat, logs and other applications are additional. The host had roughly 1.2 GiB available RAM at a spot check.
 
-Last supplied AWS credit balance was $101.37. The AWS CLI session expired. The host identified itself as t3.small in ap-south-1. Credit applicability, expiry, plan, taxes, competing charges, overage controls and available balance could not be independently established. Illustratively at $0.0224 per hour in Mumbai for a t3.small plus $0.005 per hour for one public IPv4, 864 hours cost about $23.67 before disk, tax, data, CPU surcharges or other usage. See [instance price reference](https://cloud-credits.org/prices/ec2/t3-small/ap-south-1) and [AWS VPC pricing](https://aws.amazon.com/vpc/pricing/). Existing resources remain running. No new paid services were ordered.
+Last supplied AWS credit balance was $101.37. The AWS CLI session expired. Instance metadata confirmed the existing t3.small in ap-south-1. Credit applicability, expiry, plan, taxes, competing charges, overage controls and available balance could not be independently established. Illustratively at $0.0224 per hour in Mumbai for a t3.small plus $0.005 per hour for one public IPv4, 864 hours cost about $23.67 before disk, tax, data, CPU surcharges or other usage. See [instance price reference](https://cloud-credits.org/prices/ec2/t3-small/ap-south-1) and [AWS VPC pricing](https://aws.amazon.com/vpc/pricing/). Existing resources remain running. No new paid services were ordered.
 
 See [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) for daily allowance and token conversion. Current rates are used as fallback meter estimates. The ledger gates attempts and reserves budget before inference. Measured usage is a sample. Frequent failures, other applications sharing quota or traffic beyond the local limits can delay commentary and temporarily reject AI features. No paid overage was enabled.
+
+## Later usage snapshot
+
+After the batting-card and push deployment PostgreSQL held commentary for all first 985 deliveries. Independent validation checked the 357 persisted batting cards and 17 settled predictions. The provider returned 89.6721 neurons across 691 metered commentary calls, about 4,077 per day at 2.75 s. Metered chat, Ask and summary calls used another 7.9823 neurons in that sample. The rate projection assumes similar token lengths and excludes retries and user traffic. The full-day allowance and AWS billing session still require verification. No background push was sent to an evaluation device.
 
 ## Additional verification
 
