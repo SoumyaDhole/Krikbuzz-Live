@@ -98,3 +98,15 @@ For authorized integration runs, verify.py and npm run e2e create synthetic fan 
 ## Ownership
 
 The participant directed the product and supplied the requirements, existing infrastructure and provider choice. Codex generated the implementation, deployment configuration, tests and documentation, and operated this release. The participant reviews the source and handles the walkthrough and submission personally. See [architecture](ARCHITECTURE.md), [checkpoint log](PROJECT_STATUS.md) and [delivery report](REPORT.md).
+
+
+## Round 4 preview on round4-scorecards
+
+In this build, open Recent results and select View scorecards under a completed match. Both innings show team totals and stored player figures. Close the disclosure to continue following the live score. Only opened matches request data. Archived cards need connectivity on first access.
+
+GET /api/matches/demo/results/{cycle} takes the positive match number in Recent results. It returns an array of two final delivery snapshots in innings order. An unfinished or unknown match returns 404. The Round 3 deployment serves the five result summaries. The archive requires the matching candidate API and client.
+
+
+## Round 10 preview
+
+Commentary includes the match number on deliveries from the previous game. When a line stays delayed, the live client checks for saved commentary automatically. A fan can keep reading or switch tabs while the score moves on. The live release and the tested preview are tracked in [the handover](REPORT.md).

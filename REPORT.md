@@ -81,3 +81,29 @@ The [public event page](https://acciojob.com/aiopen/rules) lists 26 December at 
 > Follow simulated five-over cricket with live cards, free hits and a wicket timeline.<br>
 > Predict the next over, recover points and join moderated fan chat.<br>
 > Ask about stored scores or review AI-ranked highlights. Tested with 50 simultaneous fans.
+
+
+## Round 4 handover / 27 December 2026 IST
+
+[Live match](https://krikbuzz.13-233-154-255.sslip.io) ? [Repository](https://github.com/SoumyaDhole/Krikbuzz-Live) ? [Release candidate](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/6507b148e4232403331043af104f8110d5dea791) ? [Round evidence](TEST_MATRIX.md)
+
+Last recorded deployed application 177bf3c. The existing public feed passed 50-client ordered replay and six browser cases. The largest measured upper delay was 312.46 ms. The new scorecards are on round4-scorecards. SSH timed out after the initial comparison, so the candidate awaits deployment and an integrated browser check. Public HTTPS kept serving. The public Git remote, proxy origin and API names used for these checks follow the tracked checkout. Resolve any differing names in the handover before changing the release target.
+
+The [LiveScore results view](https://www.livescore.com/en/cricket/) informed the path from a result to its innings. The release candidate adds a read-only query on demand. No schema, simulation, paid service, device enrollment or inference change. Historical cards are a prerequisite for season-aware results. A league still needs stable per-match squads and settlement tests across cycles. The operator estimate of $121.21 and the earlier usage projection remain planning inputs. AWS credentials expired and no new host ledger reading was available. Existing recovery and daily probes are the availability plan through January 31.
+
+Use the Round 3 three-line draft for the live build. The [event rules](https://acciojob.com/aiopen/rules) and the participant deadline still conflict. Only the participant can confirm entry status and complete the walkthrough and submission.
+
+
+## Round 10 handover / 27 December 2026 IST
+
+[Live build](https://krikbuzz.13-233-154-255.sslip.io/) [Repository](https://github.com/SoumyaDhole/Krikbuzz-Live) [Last recorded deployment](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/177bf3cfd65add53c777cd7d016eda768ff5d713) [Tested candidate](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/b405e6c30fda06fd180294cdbf3346c00a87545a) [Candidate CI](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52080298937)
+
+The public match delivered ordered updates to 50 clients with a maximum estimated delay of 495.64 ms. Ten reconnected. All 245 sampled lines matched the stored delivery and five hosted Ask answers matched replay. The candidate repairs missed commentary and identifies prior matches in the feed. The Round 4 archive and Round 10 repairs await release. SSH to the designated host timed out and AWS identity lookup lacked usable credentials. The public health check and score continued. The last deployed revision comes from the Round 3 checkpoint. Host hashes require access.
+
+Planning inputs remain the supplied AWS estimate of USD 121.21 and the earlier commentary projection of roughly 4,070 neurons per day. The gate reserves at most 8,800 total and 2,800 interactive neurons daily. Current account usage, credit expiry and January runway remain unverified. The public monitor workflow showed a successful run. The existing five-over simulation continues. A league still needs immutable team assignments per match and safe pick settlement across season boundaries. See TEST_MATRIX.md for the mandatory and bonus evidence, deployment limitations and the distinction between real and simulated device checks.
+
+### Three-line live submission draft
+
+> Follow a simulated five-over chase with live scorecards, free hits and wicket history.<br>
+> Predict an over, track your points and join moderated fan chat.<br>
+> Ask about the score or hear delivery commentary. Tested with 50 simultaneous fans.

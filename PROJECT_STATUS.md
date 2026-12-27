@@ -49,3 +49,17 @@ The private round2 directory on the designated host holds the pre-release dump, 
 Application [177bf3c](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/177bf3c) is live. [baa89c2](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/baa89c2) adds the operator audit and external check. See the latest acceptance matrix and delivery report. Read the blueprint and this file before resuming. No new schema. The database and prior server, score engine, HTML and service worker were backed up privately in the operator's round3 directory. To revert, restore the two Python files together and restart the app service, then switch back to the prior entry page and worker with the retained assets. Keep the event log. Restoring the dump would lose intervening commits. Compare the latest seq and live health after any change.
 
 First upgraded event 10160. The free hit, extras and fall of wickets passed independent recounts. A disposable database was removed after the tests. Keep the two-team demo until team identities can be versioned across replay, picks and historical scorecards. The public check ran manually on GitHub. Confirm future scheduled runs and verify billing in the owner's account. The participant handles deadline verification, personal walkthrough and submission.
+
+
+## Round 4 / 27 December 2026 IST
+
+[Candidate 6507b14](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/6507b148e4232403331043af104f8110d5dea791) on round4-scorecards passed PostgreSQL CI. Production application remains the Round 3 release per the operator checkpoint. The first strict SSH session verified the running service and two source hashes. Subsequent port 22 connections timed out while HTTPS and WSS continued. AWS CLI reports an expired session. Confirm the project URLs and authorized SSH connectivity before release. See TEST_MATRIX.md for the public checks and candidate fixture run.
+
+Resume from the branch. Check origin/main for drift, confirm running hashes, take a private backup of server.py, HTML and static assets and verify a database dump before rolling out. No migration. Start the API before switching the entry page. Compare both completed innings to ordered replay and run the seven browser cases including the new archive case. Verify cadence, UTC usage, worker health and 50-client replay. For rollback restore the previous entry page and server from the release backup, keeping all committed deliveries. No production changes or submission in round 4.
+
+
+## Round 10 / 27 December 2026 IST
+
+Resumed the Round 4 working tree. No intervening round checkpoints were present. Main was f31b5d2. Branch round10-commentary contains the scorecard candidate and [commentary recovery](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/b405e6c30fda06fd180294cdbf3346c00a87545a). [CI passed](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52080298937). See TEST_MATRIX.md for browser fixtures, public load, API and grounding evidence. Public service advanced through 14737. Last recorded deployment 177bf3cfd65add53c777cd7d016eda768ff5d713. Port 22 timed out on repeated checks. AWS CLI had no active identity. No production writes beyond authorized synthetic fan tests. No rollout or submission.
+
+Resume with pinned SSH and the owner's AWS billing session. Follow the Round 4 backup and rollback steps, including the matching server and client. Run all eight Playwright cases on an integrated build, compare archived totals to replay and check ledger, workers, health and latency. Recheck the signed-in deadline and entry state personally.

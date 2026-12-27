@@ -45,3 +45,17 @@ Allow 20 minutes. Only describe work you can explain and verify. Read the bluepr
 - Explain the difference between drawing the next simulated event and replaying an old event. Show the locked upgrade and the regression that deliberately corrupts a card. Explain why recomputing the draw would rewrite history.
 - Compare a completed over with your points. Show the server points after the over leaves the feed. Explain how a chase can end before a predicted over begins.
 - Rehearse the measured 312.11 ms upper bound, how ten sockets resume and why an external six-second replay probe complements a local freshness timer. Describe hosted AI wording constraints, stored facts and the limits of synthetic voice and push tests.
+
+
+## Round 4 rehearsal
+
+For the public Round 3 demo, compare a result with the target minus one, then show both live cards during a chase. Explain why the demo match ID stays constant while the cycle and sequence change. Practise explaining the 312.46 ms sample upper bound, REST agreement and the pending line that arrived later.
+
+For the round4-scorecards candidate, focus View scorecards under Recent results and press Enter. Compare the two captions and the target with the final records for that cycle. Expand the fall of wickets. Explain why a chase can finish on an extra and why the final over can be unscored. Press Enter on the disclosure again. Use the rehearsal build for this step until the public route has been verified.
+
+
+## Round 10 rehearsal
+
+Use the deployed match for the main demonstration. Read a commentary line, point to its sequence, then find the same player and event in replay. Explain why an uninterrupted score can coexist with a missed line. Compare the 495.64 ms upper delay to the one-second target and describe the ten reconnects. Explain which Ask answers use a model-selected intent and where the arithmetic happens.
+
+For the candidate show the missed commentary browser test. Explain the 503, the retry and the sequence-only merge. The archive rehearsal uses completed match 246 from replay. Identify both steps as preview features until the release is verified.
