@@ -1,5 +1,15 @@
 # Personal walkthrough rehearsal
 
+## Live release rehearsal · 2ec2a3a
+
+Use the timed demonstration below. Before opening the one-attempt walkthrough, confirm the participant dashboard, camera and microphone. Keep server.py, score.py, ai.py and test_guards.py ready for code questions. Describe actual personal decisions and Codex assistance accurately.
+
+- **How do you know the bowler rate is right?** Open Current bowler in Ask AI and compare against Bowling. Nine runs after 0.3 overs gives 9 x 6 / 3 = 18.00. A wide changes runs while legal balls stay fixed. At an over change the next bowler can still have zero balls.
+- **How does the chase compare?** Show the completed over comparison, then Recent results and both terminal cards. A partial chase over would compare unequal opportunities. Earlier matches can lack the detailed fields.
+- **Could the AI make up a score?** Trace a delivery through the stored event, async generation and validation. Explain a pending line and show the sequence. Ask uses restricted fact routing or direct card lookups. The recap model chooses an ordering of three stored facts. The app renders the numbers.
+- **What broke?** Rehearse the silent socket case from client.spec.ts. Chat could keep arriving during a stalled score. Track delivery progress separately, pause picks, retire stale handlers and resume at the saved cursor. Explain how the controlled test differs from the live ten-client reconnect.
+- **What did deployment prove?** Walk through 24399 to 24400 in PostgreSQL across the restart. Explain the lock and replay checks, the observed 295.57 ms upper bound for 50 clients, and the limits of one machine. Show the release matrix when discussing offline, simulated voice and synthetic push.
+
 Allow 20 minutes. Only describe work you can explain and verify. Read the blueprint timing instructions before starting the real walkthrough.
 
 **0–3 minutes.** Open a private window. Point to simulation, cycle, batting side, legal overs, rate and target. Follow a delivery into the recent list. A wide or no-ball adds a run without advancing the number of legal balls. Show a model line arriving after the score.

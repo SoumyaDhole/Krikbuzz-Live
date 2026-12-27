@@ -2,6 +2,29 @@
 
 [Live match](https://krikbuzz.13-233-154-255.sslip.io/) · [Public GitHub](https://github.com/SoumyaDhole/Krikbuzz-Live) · [Evidence](TEST_MATRIX.md) · [Rehearsal](WALKTHROUGH.md)
 
+## Production handover · 27 December 2026
+
+[Application 2ec2a3a](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/2ec2a3ae82e208c8785f14ed56650ff472cc2d6b) is live. The [final acceptance matrix](TEST_MATRIX.md) and [operator checkpoint](PROJECT_STATUS.md) supersede the earlier previews. CI passed. Public HTTPS, archived scorecards, two-way fan chat, hosted moderation, score questions, highlights and restart continuity passed. Fifty simultaneous sockets received 250 measured deliveries with a worst upper bound of 295.57 ms.
+
+### Three lines for the entrant
+
+Follow simulated five-over cricket with live player cards, partnerships and ball-by-ball commentary.<br>
+Predict the next over, earn points and chat with fans under AI moderation.<br>
+Ask about stored scores, revisit both innings and review AI-ranked highlights.
+
+### Capacity and limits
+
+At the release audit the host had 26 GiB free disk and 1,185 MiB available RAM. Service automatic restart, local health timer, PostgreSQL, nginx, Redis and certificate renewal were active. Certificate expiry 26 March 2027. Public monitoring is scheduled through January. One host remains a single point of failure. Review missed checks and AWS credit eligibility, expiry and billing through 31 January. USD 121.21 is owner-reported. Future uptime and zero charges require continued monitoring.
+
+At delivery 24433 the UTC app ledger showed 2,741.046 estimated neurons including 43.177 interactive against the supplied 10,000/day. The gate caps reservations at 8,800 overall and 2,800 interactive. Using 3,129.776 metered across 24,139 measured ball calls and 31,419 deliveries/day gives about 4,074 neurons/day for one successful call per delivery. Retries, provider changes and other account workloads can change headroom. The ledger includes estimates when usage is missing. Verify account totals separately.
+
+### Personal checklist
+
+1. Check the signed-in task immediately. [AccioJob rules](https://acciojob.com/aiopen/rules) list 26 December 11:59 PM. The supplied blueprint says 27 December. Only the participant can verify any extension.
+2. Open both links in private browsing, check public main and watch the score change. Review the source and AI contribution disclosure. Use a fresh fan and review the description before submitting personally if eligible.
+3. Save the portal receipt, confirm the walkthrough invitation and timer, test camera and microphone and rehearse [the demonstration](WALKTHROUGH.md). The published format allows one attempt of 15–20 minutes.
+4. Keep the host and IP active through January 31. Check the health workflow, certificate, credit runway and AI backlog. Physical speech, installation and remote device push remain unverified. The simulation cycles two squads.
+
 Earlier deployed application commit [ee041192](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/ee041192f28e87825844b72ea217248ee04baaf4). The current release is listed in the handover below. The participant owns review, the personal walkthrough and competition submission.
 
 ## Through 31 January 2027

@@ -1,5 +1,15 @@
 # Krikbuzz Live | 27 December 2026 IST
 
+## Release checkpoint · 27 December, 21:19 IST
+
+[Live](https://krikbuzz.13-233-154-255.sslip.io/) | [Public application 2ec2a3a](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/2ec2a3ae82e208c8785f14ed56650ff472cc2d6b) | [Checks](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52132920107) | [Acceptance record](TEST_MATRIX.md)
+
+This checkpoint supersedes the preview and SSH blockers below. All pending branch tips are ancestors of the release. Staged the tested Python files and Vite build, installed versioned assets, restarted krik once, checked the archive and progression, then replaced the worker script and HTML via atomic renames. No database migration. Public main fast-forwarded from f31b5d2. The documentation commit follows the application.
+
+The private operator directory ~/release-final19/backup holds a PostgreSQL custom dump, live source and nginx static tree. Verified the dump by streaming pg_restore to /dev/null. A complete restore rehearsal remains open. For rollback pre-stage the previous ai.py, score.py and server.py from backup/live, validate against the newest innings, restore the three modules together and restart krik. Verify health and progression, then restore backup/static/sw.js and index.html via same-directory renames. Keep both asset sets and the production database. Check replay from the last cursor and the health timer. A later upgrade must rebuild any intervening legacy innings state from ordered events.
+
+Review the signed-in deadline immediately. Public rules and entrant blueprint differ. Billing runway and device checks remain open. Keep the continuous two-team demo. A league requires durable fixture identities across replay, predictions and historical cards. Participant review and submission pending.
+
 Read Krikbuzz_Live_Codex_Blueprint.md before resuming. Participant leads and owns the work. Codex authored the implementation, operated the EC2 deployment, reviewed code and ran the checks. Copilot CLI unavailable. Participant review, personal walkthrough and competition submission are reserved for the entrant.
 
 - Confirmed empty main, authenticated GitHub from the Windows user profile and created the public repo. AWS CLI session expired. SSH worked.

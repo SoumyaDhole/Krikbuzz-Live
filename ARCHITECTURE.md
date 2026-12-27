@@ -1,5 +1,11 @@
 # Architecture
 
+## Production release 2ec2a3a
+
+Two workers share the existing PostgreSQL revision ai_daily. The first locked tick on an older unfinished innings replays its actual events from the beginning of that innings. restore_innings verifies the cursor, legal count, runs, wickets and batting indices before the next write. The archive reads terminal delivery snapshots. Older snapshots can omit partnership and over details. The match ID stays demo across cycles.
+
+The Current bowler question resolves nextBowler from the committed snapshot. Economy is six times runs conceded divided by legal deliveries. A new bowler can concede extras before a legal ball, so the rate remains pending. A completed innings has no active bowler. Each chase comparison uses the same completed over from both innings. These calculations consume zero model requests. See [release operations](PROJECT_STATUS.md) for compatibility and rollback.
+
 ```mermaid
 flowchart LR
   Fan[React browser] -->|HTTPS and WSS| Edge[nginx]

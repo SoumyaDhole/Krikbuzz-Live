@@ -1,5 +1,24 @@
 # Live acceptance record
 
+## Final production acceptance · 27 December 2026 IST · 2ec2a3a
+
+[CI passed](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52132920107). These results supersede candidate-only evidence below. Prior results are identified where reused.
+
+| Brief | Evidence |
+| --- | --- |
+| M1 Auth (10) | Live fan signup, authenticated calls, keyboard login and guest recovery passed. Reused Round 14 role injection, bad credentials, admin denial and earlier positive admin evidence. |
+| M2 Simulation (12) | Preflight replay reproduced delivery 24394. Worker switch 24399 to 24400 in 2.773568 s. Archive 407 returned terminal cursors 24350 and 24380. PostgreSQL had 24,433 rows from 1 through 24433, all with commentary. measure.py independently checked 5,056 consecutive cards, 94 protected deliveries, 5,046 settled lines and zero pending. No sampled gap over 3 s. |
+| M3 Realtime (20) | Public load_test.py HTTPS clock envelope 20.50 ms. Timestamp-to-receipt upper median/max 43.38/295.57 ms for 50 x 5, 42.35/316.76 ms for 40 x 13. Ten clients disconnected for nine seconds and checked ordered reconnect and REST. 13 replay rows, max gap 2.820871 s, one pending line at read. public_check.py passed 24409 to 24410. |
+| M4 Predictions (15) | Live late pick rejected, both viewport sessions restored picks, independent tally checked two settled awards. Disposable DB locking, settlement and receipt cases passed. Earlier concurrent duplicate evidence below. |
+| M5 Fan chat (10) | Two synthetic fans exchanged messages at both widths. Three abuse probes each returned 422. Unknown match rejected. PostgreSQL covered moderation failure. Round 14 concurrent five approvals and sixth 429 reused. |
+| M6 AI (18) | Public audit_live.py compared five answers against PostgreSQL, 5/5. Current bowler showed 9 runs off three legal balls and economy 18.00. Last match returned match 408 and a 16-run margin. Best partnership returned 9. Provider usage since 15:49:13 UTC sampled 60 ball, eight Ask, seven chat and one summary successes with neuron readings. Unit tests include unsupported input and injection. |
+| M7 Product (15) | Host Ruff fatal rules and 34 pytest passed in 3.36 s on fresh Alembic PostgreSQL with isolated schemas. Staging first omitted public_check.py then pytest.ini. Restoring both resolved collection. Local 12 Vitest, TypeScript and Vite passed. Chromium 12/12 in 40.7 s against production including fan flows 380/1280, controlled socket faults, archive selection, keyboard, offline and compact 320 chase fixture. Git history scan found zero matches for sampled key headers, AWS IDs and GitHub token patterns. |
+| G1 Redis | Two distinct Python worker PIDs connected to Redis, PONG, ordered WSS load passed. Prior socket split evidence applies. |
+| G2 Recap | Public browser recap plus successful hosted summary usage. AI orders three delivery facts. Server formats the total. Earlier three-distinct-event probe applies. |
+| PWA, voice, wicket alerts | Chromium offline recovery, simulated speech routing and synthetic service worker notification request passed. Tab alerts selected. Physical installation, speech hardware and real provider push unverified. |
+
+Synthetic QA fans, chat and picks are test activity. The load harness measures from the delivery timestamp preceding commit and includes network time. Results describe the sampled window.
+
 27 December 2026 IST. Samples on the deployed public HTTPS/WSS service. Counts below identify individual test windows. Test accounts are synthetic. See the blueprint for the actual rubric. Only the competition assigns points.
 
 | Area | Available | Evidence | Verdict |

@@ -4,6 +4,10 @@
 
 An always-running simulated cricket match. Watch without an account. Use Sign in → Create account with a unique email, a public display name and a password of 8–128 characters. Use a new disposable fan for evaluation. Email verification is outside this demo. No shared credential is needed. Scores and public chat are visible to all visitors.
 
+## Production · 27 December 2026
+
+[Release 2ec2a3a](REPORT.md) includes completed scorecards, partnership history, automatic replay and live bowling figures. Sign in and choose **Ask AI > Current bowler** to compare figures with the next delivery's bowler. Economy uses legal balls. During the chase, expand **Over by over** to see the difference after equal completed overs. [Test record](TEST_MATRIX.md) | [Demo guide](WALKTHROUGH.md)
+
 ## Demo
 
 Follow a five-over simulation in match demo. The two sides play one innings each and the next match follows automatically. The score strip shows the batting pair and bowler for the next delivery. A chase adds the target, remaining balls and required rate. Open First innings scorecard during the chase to compare both cards.
@@ -100,36 +104,35 @@ For authorized integration runs, verify.py and npm run e2e create synthetic fan 
 The participant directed the product and supplied the requirements, existing infrastructure and provider choice. Codex generated the implementation, deployment configuration, tests and documentation, and operated this release. The participant reviews the source and handles the walkthrough and submission personally. See [architecture](ARCHITECTURE.md), [checkpoint log](PROJECT_STATUS.md) and [delivery report](REPORT.md).
 
 
-## Round 4 preview on round4-scorecards
+## Completed matches
 
 In this build, open Recent results and select View scorecards under a completed match. Both innings show team totals and stored player figures. Close the disclosure to continue following the live score. Only opened matches request data. Archived cards need connectivity on first access.
 
-GET /api/matches/demo/results/{cycle} takes the positive match number in Recent results. It returns an array of two final delivery snapshots in innings order. An unfinished or unknown match returns 404. The Round 3 deployment serves the five result summaries. The archive requires the matching candidate API and client.
+GET /api/matches/demo/results/{cycle} takes the positive match number in Recent results. It returns an array of two final delivery snapshots in innings order. An unfinished or unknown match returns 404.
 
 
-## Round 10 preview
+## Commentary recovery
 
-Commentary includes the match number on deliveries from the previous game. When a line stays delayed, the live client checks for saved commentary automatically. A fan can keep reading or switch tabs while the score moves on. The live release and the tested preview are tracked in [the handover](REPORT.md).
+Commentary includes the match number on deliveries from the previous game. When a line stays delayed, the live client checks for saved commentary automatically. A fan can keep reading or switch tabs while the score moves on.
 
-## Round 11 preview
+## Predictions, chat and recent results
 
 Read the current over strip for legal balls and the prediction panel for the upcoming match, innings and over. A wide or no-ball can leave a new over at zero legal balls while already closing entry. A correct range earns 10 points, a neighbouring range earns 3 and the remaining choice earns zero.
 
-Open Fan chat after reconnecting to refresh the last 40 approved messages. In Ask AI, sign in and choose Last match result. The answer gives the completed match number, both scores and the recorded result. Tied top scorers share the lead. The archive and historical answer require the matching preview server. [Release state](PROJECT_STATUS.md) and [test results](TEST_MATRIX.md).
+Open Fan chat after reconnecting to refresh the last 40 approved messages. In Ask AI, sign in and choose Last match result. The answer gives the completed match number, both scores and the recorded result. Tied top scorers share the lead.
 
-## Round 12 preview
+## Over totals and rankings
 
 Open **Over by over** above the batting table for the runs and wickets in each over and the total after it. A partial row shows legal balls out of six. Archived innings recorded before this feature can lack the breakdown. In Ask AI, try Extras, Boundaries and, during a chase, Chase. Scorecard replies use committed figures. Sign in before choosing an upcoming range. Leaderboard movement compares the latest two top-50 updates for the same match. An unfinished over has no award.
 
-This build is on [round12-fair-play](https://github.com/SoumyaDhole/Krikbuzz-Live/tree/round12-fair-play). The [release report](REPORT.md) identifies the public version and the [verification record](TEST_MATRIX.md) describes the preview. The candidate needs the client and server together. It uses the existing database revision.
 
-## Round 13 preview
+## Connection status
 
-On [the preview branch](https://github.com/SoumyaDhole/Krikbuzz-Live/tree/round13-stalled-feed), a twelve-second gap in score deliveries changes Live to Reconnecting even when fan messages keep arriving. The saved score shows the last delivery time. Predictions pause while the client checks the missing sequence. Live returns after a new delivery or a successful catch-up following that stall. See [browser verification](TEST_MATRIX.md).
+A twelve-second gap in score deliveries changes Live to Reconnecting even when fan messages keep arriving. The saved score shows the last delivery time. Predictions pause while the client checks the missing sequence. Live returns after a new delivery or a successful catch-up following that stall. See [browser verification](TEST_MATRIX.md).
 
 
-## Round 14 preview
+## Partnerships
 
 Open **Partnerships** above Batting to see each pair's runs and legal balls. The team gets a run on a wide or no-ball. Neither advances the ball count. A dismissal closes the stand and identifies the departing batter and the bowler. A partner who never faced a delivery appears with zero balls. During a chase, open the first innings card to compare pairs.
 
-Sign in and select **Ask AI > Best partnership** to see every pair tied for the highest runs in the current innings. The server reads the stored scorecard directly. Older completed cards can lack partnership history. This feature is on [round14-partnerships](https://github.com/SoumyaDhole/Krikbuzz-Live/tree/round14-partnerships). See [release status](PROJECT_STATUS.md).
+Sign in and select **Ask AI > Best partnership** to see every pair tied for the highest runs in the current innings. The server reads the stored scorecard directly. Older completed cards can lack partnership history.
