@@ -283,6 +283,13 @@ test("compact scorecard exposes extras, a free hit and wicket history", async ({
       runs: 9,
       wickets: 1,
       target: null,
+      onStrike: "Ravi",
+      nonStriker: "Dev",
+      nextBowler: "Sid",
+      bowling: {
+        Niko: { wickets: 1, runs: 8, balls: 6 },
+        Sid: { wickets: 0, runs: 1, balls: 2 },
+      },
       end: false,
       result: null,
       overRuns: 1,
@@ -303,6 +310,8 @@ test("compact scorecard exposes extras, a free hit and wicket history", async ({
     await route.fulfill({ json: [{ ...match, feed: [snapshot] }] });
   });
   await page.goto(url);
+  await expect(page.locator(".live-bowler")).toContainText("Sid 0/1");
+  await expect(page.locator(".live-bowler")).toContainText("0.2 ov · Econ 3.00");
   await expect(page.locator(".strip")).toContainText("Free hit next");
   await expect(page.locator(".strip")).toContainText("2 of 6 legal balls");
   await expect(page.getByText(/1.2 ov = 1 full over/)).toBeVisible();
@@ -493,4 +502,35 @@ test("service worker requests notification from synthetic push", async ({
     for (const n of await reg.getNotifications({ tag: "wicket-1234" }))
       n.close();
   });
+});
+
+test("chase compares only finished overs and resets the new bowler", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.routeWebSocket("**/ws?*", () => {});
+  await page.route("**/api/matches", async (route) => {
+    const [match] = await (await route.fetch()).json();
+    const firstCard = {
+      ...match, team: "First XI", innings: 1, end: true, runs: 30, wickets: 1,
+      overEnds: [[8, 1], [14, 1], [20, 1], [24, 1], [30, 1]],
+    };
+    const snapshot = {
+      ...match, innings: 2, target: 31, end: false, result: null,
+      runs: 7, wickets: 0, overEnds: [[7, 0]], started: false,
+      over: 1, legal: 6, overs: "1.0", overRuns: 7,
+      onStrike: "Dev", nonStriker: "Ravi", nextBowler: "Arin",
+      bowling: { Jay: { balls: 6, runs: 7, wickets: 0 } },
+    };
+    await route.fulfill({ json: [{ ...match, firstCard, feed: [snapshot] }] });
+  });
+  await page.goto(url);
+  await expect(page.locator(".live-bowler")).toContainText("Arin 0/0");
+  await expect(page.locator(".live-bowler")).toContainText("0.0 ov · Econ -");
+  await page.locator(".overs summary").press("Enter");
+  await expect(page.locator(".overs li > small")).toHaveText("First XI 8/1 · 1 run behind");
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 780 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await page.getByText("First innings scorecard").click();
+  await expect(page.locator(".overs li > small")).toHaveCount(0);
 });

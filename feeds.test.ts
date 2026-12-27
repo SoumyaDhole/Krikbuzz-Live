@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { battingRows, overProgress } from "./feeds";
+import { battingRows, bowlingFigures, chaseComparison, overProgress } from "./feeds";
 
 test("over strip distinguishes a completed over from an opening extra", () => {
   const ball = { legal: 6, over: 1, started: false } as Ball;
@@ -116,4 +116,23 @@ test("unfaced partners appear once in entry order without changing the replay", 
   expect(rows.map(([name]) => name)).toEqual(["Arin", "Dev", "Ravi"]);
   expect(rows[1][1]).toMatchObject({ runs: 0, balls: 0, out: false });
   expect(Object.keys(ball.batting!)).toEqual(["Arin"]);
+});
+
+test("bowler economy uses six legal balls per over and charges extras", () => {
+  expect(bowlingFigures({ runs: 2, balls: 0 })).toEqual({ overs: "0.0", economy: "-" });
+  expect(bowlingFigures({ runs: 9, balls: 4 })).toEqual({ overs: "0.4", economy: "13.50" });
+  expect(bowlingFigures({ runs: 8, balls: 6 })).toEqual({ overs: "1.0", economy: "8.00" });
+});
+
+test("a chase compares cumulative scores at matching completed overs only", () => {
+  const first = { innings: 1, cycle: 7, team: "A", overEnds: [[8, 1], [14, 1], [20, 2]] } as Ball;
+  const chase = { innings: 2, cycle: 7, overEnds: [[7, 0], [14, 0], [22, 1]] } as Ball;
+  expect(chaseComparison(first, chase, 0)).toBe("A 8/1 · 1 run behind");
+  expect(chaseComparison(first, chase, 1)).toBe("A 14/1 · Scores level");
+  expect(chaseComparison(first, chase, 2)).toBe("A 20/2 · 2 runs ahead");
+  expect(chaseComparison(first, { ...chase, started: true, runs: 23 }, 3)).toBeUndefined();
+  expect(chaseComparison(first, { ...chase, overEnds: [], runs: 6 }, 0)).toBeUndefined();
+  expect(chaseComparison({ ...first, cycle: 6 }, chase, 0)).toBeUndefined();
+  expect(chaseComparison({ ...first, overEnds: undefined }, chase, 0)).toBeUndefined();
+  expect(chaseComparison(null, chase, 0)).toBeUndefined();
 });

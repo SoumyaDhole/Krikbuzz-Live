@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   battingRows,
+  bowlingFigures,
+  chaseComparison,
   mergeChat,
   updateStandings,
   Standings,
@@ -96,7 +98,21 @@ function ReadAloud({ text, label }: { text: string; label: string }) {
   );
 }
 
-function OverBreakdown({ card }: { card: Ball }) {
+function LiveBowler({ ball }: { ball: Ball }) {
+  if (!ball.nextBowler) return null;
+  const stats = ball.bowling?.[ball.nextBowler] ?? { runs: 0, balls: 0, wickets: 0 };
+  const { overs, economy } = bowlingFigures(stats);
+  return (
+    <span className="live-bowler">
+      Bowling (W/R) <strong>{ball.nextBowler} {stats.wickets}/{stats.runs}</strong>{" "}
+      <span>{overs} ov · Econ {economy}</span>
+    </span>
+  );
+}
+
+type CardProps = { card: Ball; first?: Ball | null };
+
+function OverBreakdown({ card, first = null }: CardProps) {
   const completed = card.overEnds;
   if (!completed) return null;
   const totals = [...completed];
@@ -110,11 +126,13 @@ function OverBreakdown({ card }: { card: Ball }) {
         {totals.map(([runs, wickets], i) => {
           const [before, down] = totals[i - 1] ?? [0, 0];
           const partial = i === completed.length;
+          const comparison = chaseComparison(first, card, i);
           return (
             <li key={i}>
               <span>Over {i + 1}{partial && <small> ({card.legal % 6}/6)</small>}</span>
               <span>{runs - before} R / {wickets - down} W</span>
               <strong>{runs}/{wickets}</strong>
+              {comparison && <small>{comparison}</small>}
             </li>
           );
         })}
@@ -123,11 +141,11 @@ function OverBreakdown({ card }: { card: Ball }) {
   );
 }
 
-function Scorecard({ card }: { card: Ball }) {
+function Scorecard({ card, first = null }: CardProps) {
   if (!card.batting) return <p>Player figures unavailable for this innings.</p>;
   return (
     <>
-      <OverBreakdown card={card} />
+      <OverBreakdown card={card} first={first} />
       {!!card.partnerships?.length && (
         <details className="partnerships">
           <summary>Partnerships / {card.team}</summary>
@@ -218,17 +236,18 @@ function Scorecard({ card }: { card: Ball }) {
               </tr>
             </thead>
             <tbody>
-              {Object.entries(card.bowling).map(([name, t]) => (
-                <tr key={name}>
-                  <th scope="row">{name}</th>
-                  <td>
-                    {Math.floor(t.balls / 6)}.{t.balls % 6}
-                  </td>
-                  <td>{t.runs}</td>
-                  <td>{t.wickets}</td>
-                  <td>{t.balls ? ((6 * t.runs) / t.balls).toFixed(2) : "-"}</td>
-                </tr>
-              ))}
+              {Object.entries(card.bowling).map(([name, t]) => {
+                const { overs, economy } = bowlingFigures(t);
+                return (
+                  <tr key={name}>
+                    <th scope="row">{name}</th>
+                    <td>{overs}</td>
+                    <td>{t.runs}</td>
+                    <td>{t.wickets}</td>
+                    <td>{economy}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </>
@@ -282,7 +301,7 @@ function ResultCards({ cycle }: { cycle: number }) {
             <h3>
               {card.team} {card.runs}/{card.wickets} · {card.overs} ov
             </h3>
-            <Scorecard card={card} />
+            <Scorecard card={card} first={cards[0]} />
           </section>
         ))
       )}
@@ -886,15 +905,7 @@ function App() {
                   <span>
                     Non-striker <strong>{batterScore(s, s.nonStriker)}</strong>
                   </span>
-                  <span>
-                    Bowling (W/R){" "}
-                    <strong>
-                      {s.nextBowler}{" "}
-                      {s.nextBowler &&
-                        (s.bowling?.[s.nextBowler]?.wickets ?? 0)}
-                      /{s.nextBowler && (s.bowling?.[s.nextBowler]?.runs ?? 0)}
-                    </strong>
-                  </span>
+                  <LiveBowler ball={s} />
                   <span>
                     Partnership{" "}
                     <strong>
@@ -1176,7 +1187,7 @@ function App() {
                           : "First innings scorecard"}
                       </button>
                     )}
-                    <Scorecard card={card} />
+                    <Scorecard card={card} first={first} />
                   </article>
                 )}
                 <article className="card">

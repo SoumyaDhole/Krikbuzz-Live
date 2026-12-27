@@ -52,6 +52,26 @@ export type Ball = {
   line?: string;
   added: number;
 };
+export function bowlingFigures({ runs, balls }: { runs: number; balls: number }) {
+  return {
+    overs: Math.floor(balls / 6) + "." + (balls % 6),
+    economy: balls ? ((6 * runs) / balls).toFixed(2) : "-",
+  };
+}
+
+export function chaseComparison(first: Ball | null, chase: Ball, index: number) {
+  if (first?.innings !== 1 || chase.innings !== 2 || first.cycle !== chase.cycle)
+    return;
+  const prior = first.overEnds?.[index];
+  const current = chase.overEnds?.[index];
+  if (!prior || !current) return;
+  const gap = current[0] - prior[0];
+  const difference = gap === 0
+    ? "Scores level"
+    : Math.abs(gap) + (Math.abs(gap) === 1 ? " run " : " runs ") + (gap > 0 ? "ahead" : "behind");
+  return `${first.team} ${prior[0]}/${prior[1]} · ${difference}`;
+}
+
 export function battingRows(card: Ball) {
   const figures = card.batting ?? {};
   // Include partners who never faced a ball, in order of entry.
