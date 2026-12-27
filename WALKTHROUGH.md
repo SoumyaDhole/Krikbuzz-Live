@@ -1,5 +1,45 @@
 # Personal walkthrough rehearsal
 
+## Championship rehearsal / aa1cd24
+
+Practice in a separate browser session. The published walkthrough allows a single attempt of 15 to 20 minutes. Check the signed-in invitation for the current start and expiry. Test camera and mic first. Use your own wording and only claim code and decisions you can explain. Describe Codex implementation, debugging, deployment and test assistance truthfully.
+
+### Live route for a 17-minute explanation
+
+| Time | Show and explain |
+| --- | --- |
+| 0 to 2 | Open the public page at phone width. Identify simulation, batting pair, bowling figures, score, legal deliveries and the colored strip. Follow one score into the delayed commentary row. Explain the free hit and current innings. |
+| 2 to 4 | Open League, Table and Squads. Show a completed game, the next fixture and the persistent demo ID. Open Results and both innings. Compare card totals, boundaries, wickets and partnerships. |
+| 4 to 7 | Show seq in the socket inspector. Copy a cursor, disconnect for nine seconds and reconnect. Explain the queue-before-watermark order and why the socket can repair a lost Redis message from the DB. |
+| 7 to 10 | Use a disposable fan. Open Predict, read the cycle, innings and next over, then make a pick. Explain the first wide lock and exact versus adjacent award. Show your receipt and Ranks. Use only a second authorized account when demonstrating fan chat. Point to the simulated reaction label. |
+| 10 to 13 | Open Ask AI and try Batting pair, Next match and Match 427 result. Compare historical totals with the archive. Try weather. Select Recap and ask for the last completed innings. Identify the three delivery references and the exact provider responsibility. |
+| 13 to 15 | Demonstrate cached score recovery. Point to alert opt-in and Listen live. Use voice only on a consenting supported browser. Discuss browser emulation, missing hardware evidence and UTC quota limits. |
+| 15 to 17 | Show the transition tests, PostgreSQL transaction, Redis subscriber and public load measurements. Explain the corrected commentary assertion and two early deploy gaps. Close with the production limitations and your own engineering decisions. |
+
+### Judge questions
+
+**How does a reconnect avoid a race?** The client supplies its last applied sequence. The worker registers a bounded socket queue before reading committed high water. It drains ordered SQL pages to that mark, then advances through newer marks from the queue. The browser detects gaps, ignores repeated numbers and uses REST for recovery. PostgreSQL polling catches missed notifications. Chat, awards and late commentary carry separate identifiers.
+
+**Can AI add an imaginary six?** The committed event fixes the legal set of clauses. A model response outside the allowlist causes a delayed retry. The server computes score and required runs itself. A completed recap accepts only a valid ordering of server facts. An exact player question reads stored batting or bowling figures. Other approved intents use a canonical model routing prompt. Unsupported instructions cannot supply SQL or match data.
+
+**What happens at 100,000 fans?** The earliest risks are per-client queues, repeated database polling, TLS, file descriptors and reconnect spikes. At 100,000 idle sockets a query per 550 ms would approach 182,000 reads per second. That is a capacity illustration. Use ordered per-match readers, partition socket gateways, coalesce repair reads, precompute public snapshots, bound backpressure and stagger reconnects. Preserve the sequence log as the source of truth. We measured 50 external clients.
+
+**How do the workers agree?** Both subscribe to the same Redis channel. PostgreSQL locks the demo row and checks due time. A scorer persists its ball and state and settles eligible picks in one transaction before publishing. Polling repairs lost wakeups. Two workers on one EC2 VM share the same machine risk. A second host needs private shared stores, common secrets and consistent migrations.
+
+**Can a fan score twice?** The pick key includes match, cycle, innings, over and fan. The prediction request blocks on the same match lock as delivery. The first event, including an extra, consumes eligibility. A completed over totals runs including extras. Distance zero, one and two score 10, 3 and 0. Points update only when null. A shortened final over stays unscored. Separate personal ranking queries use the same score ordering as the top 50.
+
+**What is persistent?** PostgreSQL stores identities, the locked match snapshot, ordered deliveries, picks and messages. Read schema.sql. The match and sequence primary key supports replay. The match, cycle and sequence index supports historical cards. The partial retry index avoids scanning settled commentary. A private dump protects the release. The simulated host has automated process recovery. Database restore still needs an isolated rehearsal.
+
+**How much AI is used?** The provider chooses or emits short, bounded phrases. Model timeouts leave work queued. Per-fan serialization prevents moderation floods. Uncertain verdicts prevent a post. The UTC meter reserves before a call, reconciles measured usage afterward and keeps a conservative reservation on failure. Explain the release estimate and retry assumptions in REPORT.md.
+
+### Practice the exact transitions
+
+When a no-ball is followed by a wide, explain why both add to the total and the free hit survives. When the match number changes, compare the cursor before and after. Ask which fixture follows the current one and check the response against the saved draw. In Results, open a prior match and expand Boundaries and wickets. Trace one event back to the stored cursor. Compare Match 427 result with its two scorecards when it appears in the current season. A later season may require the numbered Ask lookup.
+
+## Earlier checkpoints
+
+The following sections describe prior builds. Use the championship section above for current release decisions.
+
 ## Live release rehearsal · 2ec2a3a
 
 Use the timed demonstration below. Before opening the one-attempt walkthrough, confirm the participant dashboard, camera and microphone. Keep server.py, score.py, ai.py and test_guards.py ready for code questions. Describe actual personal decisions and Codex assistance accurately.

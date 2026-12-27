@@ -2,11 +2,25 @@
 
 [Open the public match](https://krikbuzz.13-233-154-255.sslip.io/) · [Health](https://krikbuzz.13-233-154-255.sslip.io/api/health) · [Acceptance evidence](TEST_MATRIX.md) · [Walkthrough](WALKTHROUGH.md)
 
+## Five-over league / public build aa1cd24
+
+[Release](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/aa1cd2455f864bcc1df5529a762beddb30683ab7) | [Production report](REPORT.md) | [Test record](TEST_MATRIX.md) | [Personal walkthrough](WALKTHROUGH.md)
+
+- Open **Live** for the batting side, chase, pair, bowler, partnership, over strip and newest delivery. Commentary can arrive after the score. Listen live starts spoken updates. Stop audio cancels them. Reading a single line also requires a user action.
+- Open **Scorecard** for boundaries and wickets, over comparisons, partnerships, dismissals, batting and bowling. During a chase you can return to the first innings. Open **Results** for the last five fixtures. **League** shows the season draw, squads and a results-derived table. Earlier games retain the names logged at the time.
+- In **Predict**, check the match and innings before entering the next over. **Ranks** gives your personal match position and public top 50. Six squads play fifteen games per season. Fan rankings reset at the next fixture. The team table lasts for the season.
+- Open **Chat** for moderated conversation. Simulated reactions are labelled. Demo accounts and messages from QA are test traffic. In **Ask AI**, try Batting pair, League table, Next match, or “Match 427 result”. **Recap** opens the innings highlights tool. Sign in and select Innings recap to request the latest completed innings.
+- All match activity is simulated. The server keeps one active match ID, demo, across all fixtures. The schedule is stored at the first delivery of each new season. The six-player rosters use five wickets per innings. Win earns two table points, tie one each and loss zero. Ties in points sort by wins then name.
+
+### Additional read routes
+
+Under /api/matches/demo, GET /league returns the current saved schedule and points table. GET /moments/{cycle} returns committed boundaries and wickets in sequence order. GET /results/{cycle} returns both completed innings. GET /my-rank requires a fan token and returns cycle, rank and points. An unsettled fan receives null rank. Existing evaluator routes are described below.
+
 An always-running simulated cricket match. Watch without an account. Use Sign in → Create account with a unique email, a public display name and a password of 8–128 characters. Use a new disposable fan for evaluation. Email verification is outside this demo. No shared credential is needed. Scores and public chat are visible to all visitors.
 
-## Production · 27 December 2026
+## Match centre
 
-[Release 2ec2a3a](REPORT.md) includes completed scorecards, partnership history, automatic replay and live bowling figures. Sign in and choose **Ask AI > Current bowler** to compare figures with the next delivery's bowler. Economy uses legal balls. During the chase, expand **Over by over** to see the difference after equal completed overs. [Test record](TEST_MATRIX.md) | [Demo guide](WALKTHROUGH.md)
+Six fictional sides play one five-over fixture at a time. Every team has six players and five wickets. Follow SIMULATED CRICKET and the match number above the score. The ball marker shows the over and the number of legal deliveries. The innings target includes the extra run needed to win.
 
 ## Demo
 

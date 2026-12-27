@@ -2,6 +2,52 @@
 
 [Live match](https://krikbuzz.13-233-154-255.sslip.io/) · [Public GitHub](https://github.com/SoumyaDhole/Krikbuzz-Live) · [Evidence](TEST_MATRIX.md) · [Rehearsal](WALKTHROUGH.md)
 
+## Championship handover / 27 December 2026 IST
+
+[Live match](https://krikbuzz.13-233-154-255.sslip.io/) | [Public repository](https://github.com/SoumyaDhole/Krikbuzz-Live) | [Application aa1cd24](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/aa1cd2455f864bcc1df5529a762beddb30683ab7) | [CI passed](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52142236212)
+
+The deployed application is **aa1cd2455f864bcc1df5529a762beddb30683ab7**. The documentation-only handover follows this commit on main. The [championship evidence table](TEST_MATRIX.md) records M1 through M7, both enhancements, all three bonus paths, failed attempts and corrections. This release supersedes the earlier release and preview entries below.
+
+### Three lines for submission
+
+Follow six fictional teams through a live five-over league with ball-by-ball scores, player cards and a table built from results.<br>
+Predict the next over, see your rank and chat with fans under AI moderation.<br>
+Listen to delivery updates, ask about stored match facts and replay three AI-ranked innings highlights.
+
+### What changed for fans
+
+At 390 px the old interface put predictions above the first commentary row. The new home gives priority to the score, batting pair, bowler and over strip, followed by commentary. A compact sticky score keeps the match visible in other sections. Choose League for the draw, actual points or squads. Choose Scorecard for innings, partnerships, a boundary and wicket timeline, bowling economy and chase comparisons. The dark interface uses original club initials, a cricket-ball illustration and legible status text alongside color. Tap Chat for human conversation and a separately labelled simulated reaction. Audio starts on request.
+
+The one demo cursor now serves one automatic six-team round robin at a time. Each side faces the other five once. The fifteen fixtures renew automatically. The table uses points, wins and name. The first row represents the leading club during the season. Playoffs, net run rate and a separate final are deferred. Replay, archive identity and one active simulation were prioritized.
+
+Commentary is hosted, tightly constrained generation. For selected events the model chooses between two verified cricket phrases. Other deliveries and retries use a supplied phrase. Code checks the clause against that event, computes the live situation and adds it to the line. Language can repeat. Ask accepts supported phrasings, league and historical questions, with exact scorecard routes and model-based intent routing. Arbitrary open-ended chat with the model is outside the product. The recap tool asks the model to rank three verified moments. Fan messages require hosted moderation.
+
+### Release measurements
+
+- **Integrity**. The database snapshot showed 26,075 sequences without gaps. All 118 lines in the final fixed sample had resolved by follow-up. Public replay, fan login, duplicate picks, chat, abusive content rejection, highlights, question routing and archive checks ran against the live domain.
+- **Throughput**. Fifty external clients all received the same five samples with maximum upper delay 310.15 ms. Forty stayed for thirteen deliveries with a 319.63 ms upper maximum. Ten reconnected. Two earlier server switches introduced isolated 3.97 s and 3.29 s gaps. The last reload crossed 25957 to 25958 in 2.78 s.
+- **Presentation**. The final build passed 13 browser cases, 38 PostgreSQL-backed Python tests, 12 frontend tests, production bundling and CI. Cases included 320 to 1280 CSS px, service-worker offline reload and deterministic browser stubs for hardware paths. The [matrix](TEST_MATRIX.md) identifies the fixtures and real calls. No marks have been assigned.
+- **Device limits**. Web Push has opt-in plumbing and simulated worker delivery. Chromium selected tab alerts. Physical installation, lock-screen receipt, microphone capture and real audio playback still need device checks.
+
+### Capacity through 31 January
+
+At the release check the existing host had 26 GiB free storage and 1,151 MiB available RAM. nginx, PostgreSQL, Redis, krik, the watchdog and certificate timer were active. TLS expiry was 26 March 2027. Two workers share the same VM and failure domain. The daily public probe is configured through January. A local timer checks the service every minute. The private backup and rollback steps are in [operator status](PROJECT_STATUS.md).
+
+The owner reported USD 121.21. The AWS CLI session had expired. Current credit eligibility, expiry, monthly totals, EBS and network charges and other account workloads remain unverified. Keeping the instance and address running through 31 January requires a valid funding window. Existing capacity was reused.
+
+The UTC app ledger showed 3,065.489 neurons charged and 50.165 interactive on 27 December. The latest sample had 157 ball attempts consuming 27.1439 metered neurons for 118 deliveries. At 2.75 seconds per event that rate projects to about 7,230 neurons per day. The app reserves up to 8,800 overall and 2,800 interactive within that ceiling, leaving around 1,570 available for other calls at the sampled rate. The sample is short. Retries, unsupported responses and demand vary. A provider outage or full ledger can postpone lines until retry or reset. Monitor the daily ledger, missing lines older than ten deliveries and provider totals. [Cloudflare pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+
+### Personal submission checklist
+
+1. Confirm the deadline and eligibility in the signed-in task immediately. [Official public rules](https://acciojob.com/aiopen/rules) list 26 December at 11:59 PM. The supplied blueprint lists 27 December. An extension could only be confirmed from the participant account.
+2. Check the live link and public repo in private browsing. Watch two score changes, open the league and match 427, log in and review one grounded answer. Review [technical ownership](README.md) and source personally.
+3. Confirm the allowed entry window before posting the links and three lines. Save the receipt. The participant alone submits. Confirm the invitation and timer in the portal. Rehearse the [personal walkthrough](WALKTHROUGH.md) before opening the single attempt.
+4. Keep the host and IP active through January 31. Check credit limits, certificate renewal, availability workflow, sequence advance, AI usage and backups. Physical push, speech and device installation need an opted-in test device.
+
+## Earlier checkpoints
+
+The following sections describe prior builds. Use the championship section above for current release decisions.
+
 ## Production handover · 27 December 2026
 
 [Application 2ec2a3a](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/2ec2a3ae82e208c8785f14ed56650ff472cc2d6b) is live. The [final acceptance matrix](TEST_MATRIX.md) and [operator checkpoint](PROJECT_STATUS.md) supersede the earlier previews. CI passed. Public HTTPS, archived scorecards, two-way fan chat, hosted moderation, score questions, highlights and restart continuity passed. Fifty simultaneous sockets received 250 measured deliveries with a worst upper bound of 295.57 ms.

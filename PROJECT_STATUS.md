@@ -1,5 +1,29 @@
 # Krikbuzz Live | 27 December 2026 IST
 
+## Championship handover / 27 December 2026 IST
+
+Production runs [aa1cd24](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/aa1cd2455f864bcc1df5529a762beddb30683ab7) on the existing EC2 address. Both [checks](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52142236212) and [branch CI](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52142236428) passed. The following main commit records the handover. Earlier preview and fixed-team entries are historical. [Acceptance](TEST_MATRIX.md) | [Checklist](REPORT.md) | [Rehearsal](WALKTHROUGH.md)
+
+Started from a clean checkout at f99ea9d, matching remote main. The latest branch already included the earlier work. SSH with strict host-key checking, API, private backup and PostgreSQL tests succeeded. Shipped league and commentary server code first. Switched nginx after browser inspection, then verified and released the private ranks, moments and improved AI. Static assets were staged before atomic HTML replacement. Confirmed final asset hashes and line-ending-normalized ai.py, score.py and server.py against the application. No schema migration. Season one began at cycle 427. Fixture 427 to 428 changed opponents. All earlier results and picks remain stored.
+
+### Recovery
+
+Private folder ~/champ19/backup on the operator host holds the prior live and static trees and db.dump. pre-final.dump was taken before the subsequent rank and highlights release. Both dumps could be read through pg_restore. A full restore drill is outstanding. ~/champ19/rollback holds compatible first league modules. ~/champ19/prequota holds the preceding commentary version.
+
+1. Preserve the current cursor and a fresh private dump. For browser failures restore index.html and sw.js together from backup/static by atomic renames. Both sets of hashed assets remain installed.
+2. For server recovery use the league-compatible Python set in rollback with an earlier compatible client. Retain the schedule-aware scorer. The original two-team scorer can assign incorrect names to an active league match. Avoid any in-place database restore or history truncation.
+3. Stage modules together under the existing service account. Use HUP on the main uvicorn supervisor. Check both worker connections, health, delivery progression, cohort replay, cards and AI backlog. A separate isolated database is required to rehearse full restore.
+
+The AWS session expired. Credit coverage through January remains open. The local recovery timer and daily public probe remain enabled. The owner handles the signed-in portal, submission and personal walkthrough.
+
+### Monitoring snapshot
+
+The last provider sample measured 27.1439 neurons across 157 ball requests during 118 deliveries. This includes provider retries. The local ledger protects a conservative reservation. Use measure.py from the host staging tree for the upgraded phrase checks. Sustained retries can consume interactive headroom. Current account totals require owner dashboard access. The AWS CLI returned an expired session. The first backups and snapshots remain private. The deployment did not change instance type, IP, domain, hosted model or paid services.
+
+## Earlier checkpoints
+
+The following sections describe prior builds. Use the championship section above for current release decisions.
+
 ## Release checkpoint · 27 December, 21:19 IST
 
 [Live](https://krikbuzz.13-233-154-255.sslip.io/) | [Public application 2ec2a3a](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/2ec2a3ae82e208c8785f14ed56650ff472cc2d6b) | [Checks](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52132920107) | [Acceptance record](TEST_MATRIX.md)

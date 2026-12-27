@@ -1,6 +1,24 @@
 # Architecture
 
-## Production release 2ec2a3a
+## Five-over league / aa1cd24
+
+### Fixture identity and replay
+
+A match lock serializes the transition from the final chase delivery to the next game. The next cycle keeps match ID demo and increments seq. The existing matches.state JSONB holds the randomized round robin and squad lists. A fixed pivot rotates the other five sides through five rounds with three pairs each. The implementation swaps the opening two pairs when necessary to avoid repeating the prior opponents at rollover. The simulator draws using SystemRandom. The striker name supplies a small reproducible weight adjustment between dots and fours. This is a synthetic player profile.
+
+The first game of the league followed an existing two-team cycle. Its pair list and squads survive process restarts in state. Each subsequent historical ball stores the two participating rosters. The full fixture schedule is excluded from the delivery table. Rebuild uses the old rosters and actual events, checks cursor, wickets, runs, legal count and batting indices, then emits the reconstructed snapshot. Older rows continue to use their saved original team names. The cycle index bounds the season scan. Count terminal results only, through the snapshot cursor. A win earns two, a tie one. Read both terminal cards for archives and read key moments by ordered cycle and event. Team standings carry across fixtures. Fan awards are keyed to one cycle, innings and over.
+
+### Commentary and Ask
+
+Each committed delivery begins with a null line. Two workers use FOR UPDATE SKIP LOCKED to claim ready rows and perform inference outside the delivery transaction. The hosted model receives short player-specific alternatives or an exact delivery phrase. The validator compares only an isolated first clause with a delivery-specific allowlist. Unknown language retries with capped backoff. The server appends chase requirements, outcome, free hit, target or current total and publishes the saved line by sequence. A general score query uses model tool routing. League queries use stored schedule or committed results. Exact arithmetic bypasses inference. A recap uses the last completed innings, caches by terminal sequence and accepts only a permutation of three indices. Short chases supply distinct equation, first event and outcome facts.
+
+The scorer can continue through inference and publication failures. Commentary coverage depends on inference latency, retries and UTC capacity. Spam checks run under a per-fan lock. Unavailable moderation fails closed. The simulated reaction is a local UI message outside the messages table. It cannot produce a chat broadcast or prediction.
+
+### Scale boundary
+
+Each socket has a bounded in-memory queue. Two worker processes subscribe to the same Redis channel. PostgreSQL replay and idle cursor reads are per connection, so connection count and replay traffic can exhaust workers and the database before the five-over simulation itself becomes costly. A larger design needs per-match ordered gateway readers and shared replay windows, sharded edge connections, CDN-cached public snapshots and admission control on reconnect bursts. Keep one transactional simulation owner per match and authoritative constraints on picks. A single host loss affects both workers.
+
+## Snapshot compatibility and statistics
 
 Two workers share the existing PostgreSQL revision ai_daily. The first locked tick on an older unfinished innings replays its actual events from the beginning of that innings. restore_innings verifies the cursor, legal count, runs, wickets and batting indices before the next write. The archive reads terminal delivery snapshots. Older snapshots can omit partnership and over details. The match ID stays demo across cycles.
 

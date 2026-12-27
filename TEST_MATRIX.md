@@ -1,5 +1,50 @@
 # Live acceptance record
 
+## Championship release / 27 December 2026 / aa1cd24
+
+[Public application](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/aa1cd2455f864bcc1df5529a762beddb30683ab7) | [Checks](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52142236212) | [Handover](REPORT.md)
+
+This section supersedes the earlier acceptance windows below. Numbers in parentheses are brief weights. Scoring belongs to the competition.
+
+| Mandatory | Evidence |
+| --- | --- |
+| M1 (10) | Public verify.py attempted admin signup and verified fan assignment, wrong and valid password, bearer login and HTTP 403 on simulate. Another fresh fan got 403. Playwright exercised keyboard signup, sign-out, bad login, re-entry and session reload. Earlier positive admin check retained. |
+| M2 (12) | The first new fixture 427 retained 65 events with 65 lines. At 26075 the DB held 26,075 distinct sequences from 1 through 26075. measure.py independently recounted 5,010 cards and 97 free hits. Two early maintenance gaps at 25475 and 25538 were 3.970672 and 3.292396 s. Final worker HUP across 25957 to 25958 took 2.779812 s. Maximum interval in 120 intervals from 25956 to 26075 was 2.826767 s. |
+| M3 (20) | Public WSS load_test.py from Windows with HTTPS clock envelope 22.46 ms. Fifty x five deliveries gave 250 receipts with upper median 46.22 ms and max 310.15 ms. Forty continuous clients x 13 gave 520 receipts with upper median 45.65 ms and max 319.63 ms. These windows overlap. Ten clients disconnected for nine seconds and checked ordered replay before resumption. REST replay contained 13 rows with max interval 2.783416 s and one pending line. public_check.py advanced 26010 to 26012. |
+| M4 (15) | Public race accepted one pick and rejected two duplicates. PostgreSQL cases locked extras, settled points and reset personal rank at rollover. Nine independently recalculated receipts matched. Browser coverage included a missed award, late socket and a signed-in reload. New fan saw null rank and zero points. |
+| M5 (10) | Public abuse probe returned 422. Six rapid calls returned five 200s and one 429. Separate socket verified the broadcast. Two signed-in browser contexts exchanged moderated messages at 380 and 1280. Moderation failure and unknown match cases covered. QA fans, picks and messages are synthetic. The simulated match reaction lives outside the fan table. |
+| M6 (18) | Live score, leader, last ball, run rate and wickets answered. Weather and instruction override refused. Further signed-in probes covered current pair, league table, next fixture, chase target and match 427. The archived game showed 57/2 vs 26/2 and a 31-run margin with 11 key events. Hosted commentary calls and retries appear in the ledger. Independent recount checked 5,000 settled lines. All 118 deliveries 25958 through 26075 had lines at follow-up, with 39 retries. Two synthetic invalid clauses were rejected and an invented suffix was discarded. |
+| M7 (15) | Ruff fatal checks, 38 pytest passes in 3.68 s on isolated PostgreSQL schemas, 12 Vitest passes, TS and Vite production build passed. GitHub Actions passed on both refs. History scan found zero commits matching the sampled private-key headers, AWS IDs or GitHub token signatures. |
+| G1 | Redis reported two demo subscribers. Two Python PIDs held 24 and 31 nginx-facing API connections during load, including concurrent checks. Ordered WSS passed. Two processes share one physical server. |
+| G2 | Hosted summary returned a completed innings and three references. Match 432 returned #25871, #25867 and #25982. The final release browser verified a successful recap. A mocked one-delivery chase returned distinct target, event and result facts. |
+| Wicket alerts | Browser chose tab alerts. Synthetic service-worker notification and backend registration limits passed. Real phone push remains open. |
+| PWA | Chromium offline reload and ordered replay passed using the deployed service worker. Physical installation remains open. |
+| Voice | Simulated recognition reached authenticated public Ask. Hardware microphone, continuous speech quality and device speaker output remain open. |
+
+### Production browser and timing notes
+
+Playwright passed 13 of 13 in 41.2 s on the final web build. Cases include controlled socket faults, scoreboard fixtures, synthetic push, simulated voice, real public fan sign-in, scorecards, two-user chat and hosted AI. Tests exercised 320, 360, 390, 430, 768 and 1280 CSS px. A separate final production traversal at 320, 390, 430, 768 and 1280 checked the main sections and document widths. Inspected Chromium captures of the old and new mobile home, tablet-width navigation checks, desktop home, standings, recap, chat, results and scorecard. Old mobile picks pushed commentary down. The new design brings the feed under the score and keeps a compact score when changing views.
+
+Initial failures included abbreviated attribution in the feed, a question chip conflicting with the recap text assertion, missing staged test configuration and a history assertion after advancing the fixture. Restored the full saved line, clarified the chip and separated highlights, copied the test configuration and moved the rollover case after the original archive assertions. Final runs passed. WSS measurements bound receipt from a timestamp preceding insert, including commit latency. No claim of continuous latency compliance during maintenance.
+
+### League checks
+
+The simulator suite covered fifteen unique pairings, new first innings, changed teams, replay of an archived chase and automatic renewal. Database cases checked won or tied games, a private rank, historical results, the points table and delivery order for boundaries and wickets. Production observed six batting sides and 31 distinct strikers over nine cycles starting with 427. A second host-side audit read 677 deliveries from 427 into 437. It matched every batting side, fielding side, striker, bowler and stored roster against the draw. The 15 unordered fixtures were unique. All six clubs had five opponents. Recomputing from targets and totals for ten games gave 20 table points, matching each team row and its win count. Thirty-five strikers had faced a delivery by this snapshot. The API migration used existing JSONB. No legacy scorecards were rewritten.
+
+The assessor-facing REST names remain signup, login, matches, balls with since, predictions, leaderboard, chat, ask and simulate. The WebSocket uses matchId and since. A separate production call to /moments/427 returned 11 entries.
+
+### Public API smoke map
+
+* Public health returned HTTP 200 with status ok. The demo cursor advanced. Public GET matches, match history, leaderboard, results, cycle cards, moments and league used the existing match ID.
+* Signup and login returned fan credentials. Authenticated predictions, chat, Ask, private rank and summary were exercised with disposable identities. Fan simulation denial was checked twice. Earlier positive admin evidence is retained below. Clients used the unchanged matchId and since fields for replay.
+* Two API worker processes held 24 and 31 concurrent proxy connections in the sampled WSS window. Connection counts include browser workflows. The 50-observer result comes from the independent client log.
+* The membership query matched the same six clubs in stored JSON and public standings. The latest usage ledger sample found one pending AI line at the moving head before the settled follow-up. A 5,010-delivery audit subsequently showed zero pending and 11 correctly scored picks.
+* Browser layout references were limited to the distinction between live score, commentary and historical detail in [Cricbuzz](https://www.cricbuzz.com/cricket-match/live-scores). Several comparison sites exposed only limited public shells. The product assets and layout are original.
+
+## Earlier checkpoints
+
+The following sections describe prior builds. Use the championship section above for current release decisions.
+
 ## Final production acceptance · 27 December 2026 IST · 2ec2a3a
 
 [CI passed](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52132920107). These results supersede candidate-only evidence below. Prior results are identified where reused.
