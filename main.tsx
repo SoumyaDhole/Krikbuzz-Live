@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import {
   mergeChat,
   commentaryText,
-  receipt,
+  pickHistory,
+  Prediction,
   chase,
   Ball,
   next,
@@ -157,7 +158,7 @@ function App() {
     });
   }
   const [mic, listening] = useState(false);
-  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [picks, setPicks] = useState<Record<string, Prediction>>({});
   const [pickError, setPickError] = useState(false);
   const [refresh, syncPicks] = useState(0);
   const [results, setResults] = useState<
@@ -432,17 +433,12 @@ function App() {
         if (!active) return;
         if (response.status === 401) return logout();
         if (!response.ok) throw Error();
-        const rows: {
-          cycle: number;
-          innings: number;
-          over: number;
-          bucket: string;
-        }[] = await response.json();
+        const rows: Prediction[] = await response.json();
         if (!active) return;
         const saved = Object.fromEntries(
           rows.map((row) => [
             [fan.user.id, row.cycle, row.innings, row.over].join("/"),
-            row.bucket,
+            row,
           ]),
         );
         setPicks(saved);
@@ -475,23 +471,8 @@ function App() {
       active = false;
     };
   }, [finishedCycle, status]);
-  const chosen = picks[key];
-  // A fan can have both a live pick and a settled one in the replay window.
-  const receipts = new Map<string, string>();
-  if (fan) {
-    for (const ball of feed.slice().reverse()) {
-      const id = [fan.user.id, ball.cycle, ball.innings, ball.over].join("/");
-      if (receipts.has(id)) continue;
-      const bucket = picks[id];
-      if (bucket) {
-        receipts.set(
-          id,
-          `Match ${ball.cycle}, innings ${ball.innings}, over ${ball.over} / Pick ${bucket} / ${receipt(ball, bucket)}`,
-        );
-        if (receipts.size === 2) break;
-      }
-    }
-  }
+  const chosen = picks[key]?.bucket;
+  const receipts = pickHistory(feed, fan ? Object.values(picks) : []);
   const alert = error && <p role="alert">{error}</p>;
   return (
     <>
@@ -609,7 +590,8 @@ function App() {
                 </div>
               )}
               <div className="strip">
-                Over {s.over}{" "}
+                Over {s.over} · {s.overRuns} runs{" "}
+                {s.freeHit && <strong role="status">Free hit next</strong>}
                 {feed
                   .filter(
                     (b) =>
@@ -829,7 +811,16 @@ function App() {
                             } finally {
                               syncPicks((n) => n + 1);
                             }
-                            setPicks((old) => ({ ...old, [key]: bucket }));
+                            setPicks((old) => ({
+                              ...old,
+                              [key]: {
+                                cycle,
+                                innings,
+                                over,
+                                bucket,
+                                points: null,
+                              },
+                            }));
                           });
                         }}
                       >
@@ -904,6 +895,25 @@ function App() {
                         ))}
                       </tbody>
                     </table>
+                    {card.wides !== undefined && card.noBalls !== undefined && (
+                      <p>
+                        Extras <strong>{card.wides + card.noBalls}</strong> ·
+                        Wides {card.wides} · No-balls {card.noBalls}
+                      </p>
+                    )}
+                    {!!card.falls?.length && (
+                      <details>
+                        <summary>Fall of wickets ({card.falls.length})</summary>
+                        {card.falls.map((fall, index) => (
+                          <p key={index}>
+                            <strong>
+                              {fall.runs}/{index + 1}
+                            </strong>{" "}
+                            · {fall.player} · {fall.overs} ov
+                          </p>
+                        ))}
+                      </details>
+                    )}
                     {card.bowling && (
                       <>
                         <h2>Bowling</h2>

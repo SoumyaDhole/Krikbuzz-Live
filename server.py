@@ -1,6 +1,6 @@
 from fastapi import Response
 from fastapi.responses import StreamingResponse
-import asyncio, os, time, json, random, logging
+import asyncio, os, time, json, logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import asyncpg, jwt, redis.asyncio as redis
@@ -9,7 +9,7 @@ from fastapi.security import HTTPBearer
 from pydantic import BaseModel, Field
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from score import restore_innings, delivery, start, upcoming, BUCKETS
+from score import restore_innings, delivery, draw, start, upcoming, BUCKETS
 import ai
 import alerts
 
@@ -71,7 +71,7 @@ async def tick(force=False):
         )
         if not old:
             return
-        if "bowling" not in old and not old.get("end"):
+        if "falls" not in old and not old.get("end"):
             # Upgrade only the current innings under the existing match lock.
             rows = await db.fetch(
                 "select data from balls where match='demo' and cycle=$1 and data->>'innings'=$2 order by seq",
@@ -79,12 +79,7 @@ async def tick(force=False):
                 str(old["innings"]),
             )
             old = restore_innings(old, [row["data"]["event"] for row in rows])
-        s = delivery(
-            old,
-            random.Random(old["seq"]).choices(
-                [0, 1, 2, 3, 4, 6, "W", "wd", "nb"], [30, 34, 12, 2, 11, 5, 5, 3, 2]
-            )[0],
-        )
+        s = delivery(old, draw(old))
         s["at"] = datetime.now(timezone.utc).isoformat()
         await db.execute(
             "insert into balls(match,seq,cycle,data) values('demo',$1,$2,$3)",

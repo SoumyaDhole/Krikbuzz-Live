@@ -1,3 +1,5 @@
+import random
+
 BUCKETS = ("0-5", "6-10", "11+")
 TEAMS = ["Pune Kites", "Goa Tide"]
 PLAYERS = [
@@ -20,6 +22,10 @@ def start(cycle=1, seq=0, target=None):
         target=target,
         batting={},
         bowling={},
+        falls=[],
+        wides=0,
+        noBalls=0,
+        freeHit=False,
         standRuns=0,
         standBalls=0,
         runs=0,
@@ -44,6 +50,15 @@ def upcoming(s):
     if over > OVERS:
         return (s["cycle"], 2, 1) if s["innings"] == 1 else (s["cycle"] + 1, 1, 1)
     return s["cycle"], s["innings"], over
+
+
+def draw(last):
+    # W is always credited to the bowler. This simulation has no run-outs.
+    protected = last.get("freeHit") and not last.get("end")
+    return random.Random(last["seq"]).choices(
+        [0, 1, 2, 3, 4, 6, "W", "wd", "nb"],
+        [30, 34, 12, 2, 11, 5, 0 if protected else 5, 3, 2],
+    )[0]
 
 
 def delivery(last, event):
@@ -87,6 +102,12 @@ def delivery(last, event):
         if complete
         else None
     )
+    # Replay accepts the actual historical event even under older draw rules.
+    s["freeHit"] = event == "nb" or (event == "wd" and s["freeHit"])
+    s["wides"] += int(event == "wd")
+    s["noBalls"] += int(event == "nb")
+    if wicket:
+        s["falls"] = [*s["falls"], dict(player=s["player"], runs=s["runs"], overs=s["overs"])]
     s["rate"] = round(s["runs"] * 6 / legal, 2) if legal else 0
     # Copy both levels so historic score snapshots cannot change on later balls.
     s["batting"] = record_batter(s.get("batting", {}), s)
@@ -110,7 +131,7 @@ def delivery(last, event):
             onStrike=batting[a], nonStriker=batting[b], nextBowler=fielding[legal // 6]
         )
     else:
-        s.update(onStrike=None, nonStriker=None, nextBowler=None)
+        s.update(onStrike=None, nonStriker=None, nextBowler=None, freeHit=False)
     if s["end"] and s["target"]:
         diff = s["runs"] - s["target"] + 1
         s["result"] = "Tie" if not diff else TEAMS[int(diff > 0)] + " win"

@@ -33,6 +33,28 @@ def test_points():
     assert [points("11+", v) for v in (5, 6, 10, 11)] == [0, 3, 3, 10]
 
 
+def test_free_hit_carries_across_illegal_balls_and_resets():
+    from score import draw
+
+    s = delivery(start(), "nb")
+    for event in ("wd", "nb", "wd"):
+        s = delivery(s, event)
+        assert s["freeHit"] and s["legal"] == 0
+    assert (s["wides"], s["noBalls"], s["runs"]) == (2, 2, 4)
+    assert "W" not in {draw(dict(s, seq=i)) for i in range(1000)}
+    s = delivery(s, 4)
+    assert not s["freeHit"] and s["legal"] == 1
+    prior = s
+    s = delivery(s, "W")
+    assert prior["falls"] == []
+    assert s["falls"] == [dict(player=s["player"], runs=8, overs="0.2")]
+    for _ in range(4):
+        s = delivery(s, "W")
+    chase = delivery(s, 0)
+    assert chase["falls"] == [] and chase["wides"] == chase["noBalls"] == 0
+    assert not delivery(start(target=1), "nb")["freeHit"]
+
+
 def test_batting_card_and_chase():
     from score import rebuild_card
 

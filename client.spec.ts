@@ -88,6 +88,43 @@ for (const width of [380, 1280]) {
   });
 }
 
+test("compact scorecard exposes extras, a free hit and wicket history", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.routeWebSocket("**/ws?*", () => {});
+  await page.route("**/api/matches", async (route) => {
+    const [match] = await (await route.fetch()).json();
+    const snapshot = {
+      ...match,
+      innings: 1,
+      runs: 9,
+      wickets: 1,
+      target: null,
+      legal: 2,
+      overs: "0.2",
+      end: false,
+      result: null,
+      over: 1,
+      overRuns: 9,
+      started: true,
+      wides: 1,
+      noBalls: 1,
+      freeHit: true,
+      falls: [{ player: "Arin", runs: 8, overs: "0.2" }],
+    };
+    await route.fulfill({ json: [{ ...match, feed: [snapshot] }] });
+  });
+  await page.goto(url);
+  await expect(page.locator(".strip")).toContainText("Free hit next");
+  await expect(page.getByText(/Extras 2/)).toBeVisible();
+  await page.getByText(/Fall of wickets/).press("Enter");
+  await expect(page.locator("details p")).toContainText(/8\/1.*Arin.*0.2 ov/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});
+
 test("offline gap uses ordered replay without reloading", async ({
   page,
   context,

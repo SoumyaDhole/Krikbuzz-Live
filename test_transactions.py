@@ -236,13 +236,13 @@ async def test_upgrade_in_progress_innings(demo):
     legacy = {
         k: first[k]
         for k in server.start()
-        if k not in ("bowling", "standRuns", "standBalls")
+        if k not in ("falls", "wides", "noBalls", "freeHit")
     }
     legacy["end"] = False
-    legacy["batting"] = {}
     await server.pool.execute("update matches set state=$1 where id='demo'", legacy)
     second = await server.tick(True)
     assert second["seq"] == 2
+    assert second["falls"] == server.delivery(first, second["event"])["falls"]
     assert sum(t["runs"] for t in second["bowling"].values()) == second["runs"]
     assert sum(t["balls"] for t in second["bowling"].values()) == second["legal"]
     assert second["batting"] == server.delivery(first, second["event"])["batting"]

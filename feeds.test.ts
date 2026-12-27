@@ -41,7 +41,30 @@ test("commentary delay uses match time and gives priority to a stored line", () 
   );
 });
 
-import { mergeChat } from "./feeds";
+import { mergeChat, pickHistory } from "./feeds";
+
+test("private history survives replay eviction, unused overs and zero points", () => {
+  const live = {
+    cycle: 6,
+    innings: 2,
+    over: 2,
+    started: true,
+    overRuns: 5,
+  } as Ball;
+  const pick = { cycle: 6, innings: 2, over: 2, bucket: "0-5", points: null };
+  const saved = [
+    { ...pick, over: 3 },
+    pick,
+    { ...pick, innings: 1, points: 0 },
+  ];
+  const messages = [...pickHistory([live], saved).values()];
+  expect(messages).toHaveLength(2);
+  expect(messages[0]).toContain("5 runs so far");
+  expect(messages[1]).toContain("+0 pts");
+  const ended = { ...live, end: true, result: "Win" };
+  expect(pickHistory([ended], saved).get("6/2/3")).toContain("skipped");
+  expect(pickHistory([ended], saved).get("6/2/2")).toContain("cut short");
+});
 
 test("chat keeps approved replies through a stale reconnect and duplicate echo", () => {
   const log = Array.from({ length: 40 }, (_, i) => ({ id: i + 1 }));

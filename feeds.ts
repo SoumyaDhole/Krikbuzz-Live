@@ -18,6 +18,10 @@ export type Ball = {
   margin?: string;
   standRuns?: number;
   standBalls?: number;
+  freeHit?: boolean;
+  wides?: number;
+  noBalls?: number;
+  falls?: { player: string; runs: number; overs: string }[];
   at: string;
   seq: number;
   cycle: number;
@@ -65,6 +69,40 @@ export function receipt(b: Ball, bucket: string) {
   if (b.end && b.started) return "Over cut short / Unscored";
   if (b.started) return `${b.overRuns} runs so far`;
   return "Result unavailable";
+}
+
+type Over = Pick<Ball, "cycle" | "innings" | "over">;
+export type Prediction = Over & { bucket: string; points: number | null };
+
+function compare(a: Over, b: Over) {
+  return a.cycle - b.cycle || a.innings - b.innings || a.over - b.over;
+}
+
+export function pickHistory(feed: Ball[], picks: Prediction[]) {
+  const messages = new Map<string, string>();
+  const current = feed.at(-1);
+  if (!current) return messages;
+  for (const p of picks.slice().sort((a, b) => compare(b, a))) {
+    const ball = [...feed].reverse().find((b) => compare(b, p) === 0);
+    let outcome: string;
+    if (ball) outcome = receipt(ball, p.bucket);
+    else if (p.points != null) outcome = `+${p.points} pts`;
+    else if (
+      compare(current, p) > 0 ||
+      (current.end &&
+        current.cycle === p.cycle &&
+        current.innings === p.innings)
+    )
+      outcome = "Over skipped or cut short / Unscored";
+    else continue;
+    const id = [p.cycle, p.innings, p.over].join("/");
+    messages.set(
+      id,
+      `Match ${p.cycle}, innings ${p.innings}, over ${p.over} / Pick ${p.bucket} / ${outcome}`,
+    );
+    if (messages.size === 2) break;
+  }
+  return messages;
 }
 
 export function commentaryText(ball: Ball, newest: Ball) {
