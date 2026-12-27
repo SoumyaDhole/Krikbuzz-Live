@@ -8,11 +8,13 @@ An always-running simulated cricket match. Watch without an account. Use Sign in
 
 Follow a five-over simulation in match demo. The two sides play one innings each and the next match follows automatically. The score strip shows the batting pair and bowler for the next delivery. A chase adds the target, remaining balls and required rate. Open First innings scorecard during the chase to compare both cards.
 
-Pick a total for the match, innings and over printed above the three buttons. A wide or no-ball locks the pick. Exact earns 10 points, a neighbouring range earns 3 and the other range earns 0. A short final over is unscored. In the score, 2.4 overs means two complete overs plus four legal balls. The browser shows up to two recent picks from this tab while their deliveries are still in the 30-event feed. The leaderboard resets each match.
+Pick a total for the match, innings and over printed above the three buttons. A wide or no-ball locks the pick. Exact earns 10 points, a neighbouring range earns 3 and the other range earns 0. A short final over is unscored. In the score, 2.4 overs means two complete overs plus four legal balls. Sign back in to recover recent picks on another device. The browser shows up to two receipts for overs in the last 30 deliveries. The leaderboard resets each match.
+
+Open Recent results below the leaderboard for the last five completed games. The first figure is the first innings total. The second shows chase runs and wickets lost. Live batters show runs (legal balls), and the bowler shows wickets/runs conceded. This simulation uses a single penalty run for each wide or no-ball.
 
 ## Browser features
 
-In Commentary, select the read button to hear a completed line, or stop playback at any time. If a line is missing across more than twelve seconds of match time, its row indicates delay. In Ask AI, try Score, Wickets or Last ball. Try the partnership button and a player name followed by stats for an innings-specific answer. These answers are labelled Scorecard. The spoken answer button is optional. Use Fan chat for moderated conversation.
+In Commentary, select the read button to hear a completed line, or stop playback at any time. If a line is missing across more than twelve seconds of match time, its row indicates delay. In Ask AI, try Score, Wickets or Last ball. Try the partnership button and a player name followed by stats for an innings-specific answer. These answers are labelled Scorecard. The spoken answer button is optional. Fan chat shows local time beside the display name. The posted confirmation follows server approval. A rejected message stays in the input for editing.
 
 The current innings batting table shows runs from the bat, legal balls faced and dismissal status. Use Tab to focus the delivery feed. Disconnect for a few deliveries and restore the network to watch the browser repair its sequence from REST before resuming native WebSockets. Save this site as an app on supported platforms for the offline scorecard. The timestamp identifies the saved copy.
 
@@ -65,6 +67,8 @@ All match routes below use the prefix `/api/matches/demo`. Public signup always 
 | POST /api/auth/login | email and password return token and user |
 | GET /api/matches | Array with demo, current state, upcoming triple, last 30 deliveries and chat |
 | GET /balls?since=100 | {"balls":[...]} inclusive of all committed records from 101 to the snapshot high-water mark |
+| GET /results | Up to five finished simulated matches in descending order, including the winning margin where applicable |
+| GET /my-picks | Bearer required. Returns up to four recent picks for the signed-in fan across the previous, current and upcoming matches. Responses are private and excluded from caching. |
 | POST /predictions | {"innings":1,"over":2,"bucket":"6-10"} with optional cycle to reject stale pages. Buckets 0-5, 6-10 and 11+. Duplicate or locked returns 409. |
 | GET /leaderboard | Top 50 by cycle points, fan ID breaks ties |
 | POST /chat | {"text":"Nice play!"} up to 180 characters. Abuse 422, sixth accepted-message attempt within 10 seconds 429, unavailable moderation 503 |

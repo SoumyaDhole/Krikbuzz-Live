@@ -32,7 +32,7 @@ Check the API health and score timestamp, systemctl status krik, journalctl -u k
 
 ## Release and handover / 27 December 2026 IST
 
-**The active release is 3b6e542.** The short draft below describes features demonstrated on the public URL.
+**The Round 1 release was 3b6e542.** The short draft below describes features demonstrated on the public URL.
 
 > Follow a continuous simulated five-over match with two innings cards and replay after connection loss.<br>
 > Predict the next over, join moderated chat and ask for a grounded score or player figures.<br>
@@ -42,6 +42,24 @@ Check the API health and score timestamp, systemctl status krik, journalctl -u k
 
 One five-over simulation runs under demo. Both innings cards, chase requirements, winning margins, recent picks, player stats, optional spoken text and idle socket cleanup shipped. The league remains deferred because a season-aware change would affect cycle-scoped scoring, leaderboard resets and replay. Ask supports a constrained set of English questions. Summary text comes from a stored score and the model orders the three plays. The service reports pending or delayed commentary when no generated line has arrived.
 
-At sequence 9502 the 102 post-switch deliveries had zero missing lines. PostgreSQL showed eight successful Ask, eight successful moderation, one successful summary and 102 successful commentary inferences during that release window. The UTC ledger for 27 December showed 719.058 total neurons, 3.130 interactive. A three-hour sample of 3866 metered delivery calls projected about 4073 neurons per day at 2.75 seconds. The local ceilings are 8800 total and 2800 interactive. The running model configuration matched the supplied identifier. At 9536 zero lines were missing. All 102 lines in the 9401 to 9502 interval matched their own batter and event. [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) lists 10000 free neurons per UTC day across the account. Retry traffic, shared workload and user traffic can change usage. Scorecard lookups and speech add no hosted model calls. AWS balance and expiry remain unverified. Use the owner's latest estimate of $121.21 for planning. The volume had 26 GiB free. The first 27 new deliveries averaged 1127.8 stored JSON bytes before other columns and indexes. Projected 36-day event JSON is about 1.19 GiB at that rate. Continuous service depends on VM credits, the same IPv4 and provider availability. The health timer runs once a minute, the application and renewal timer are enabled and TLS expires 26 March 2027.
+At sequence 9502 the 102 post-switch deliveries had zero missing lines. PostgreSQL showed eight successful Ask, eight successful moderation, one successful summary and 102 successful commentary inferences during that release window. The UTC ledger for 27 December showed 719.058 total neurons, 3.130 interactive. A three-hour sample of 3866 metered delivery calls projected about 4073 neurons per day at 2.75 seconds. The local ceilings are 8800 total and 2800 interactive. The running model configuration matched the supplied identifier. At 9536 zero lines were missing. All 102 lines in the 9401 to 9502 interval matched their own batter and event. [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) lists 10000 free neurons per UTC day across the account. Retry traffic, shared workload and user traffic can change usage. Scorecard lookups and speech add no hosted model calls. AWS balance and expiry remain unverified. Use the updated estimate below for planning. The volume had 26 GiB free. The first 27 new deliveries averaged 1127.8 stored JSON bytes before other columns and indexes. Projected 36-day event JSON is about 1.19 GiB at that rate. Continuous service depends on VM credits, the same IPv4 and provider availability. The health timer runs once a minute, the application and renewal timer are enabled and TLS expires 26 March 2027.
 
 The participant brief and [public event rules](https://acciojob.com/aiopen/rules) differ on the deadline. The public page listed 26 December at 11:59 PM. Check the signed-in participant dashboard immediately for the applicable deadline, submission status and walkthrough clock. The participant reviews and submits personally. No entry was submitted by the assistant.
+
+## Round 2 release / 27 December 2026 IST
+
+The application deployed at [ec16cc9](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/ec16cc9e9bb5b2071d0f451be7a05a0ec9b39efc) includes the server change in its parent. [Public repository](https://github.com/SoumyaDhole/Krikbuzz-Live) and [live match](https://krikbuzz.13-233-154-255.sslip.io/). The links at the top lead to the acceptance matrix and personal walkthrough. Both application commits passed GitHub Actions. The health route returned 200 and the deployed server, HTML and two hashed assets matched staging.
+
+The demo gives a judge a recent result even during a new match. The live pair and bowler have figures next to their names. Picks follow the fan across sessions and the leaderboard marks the signed-in fan in the top 50. Chat shows the moderation step, posted status and local time. The accepted server response and live echo share one message ID. I reviewed scorecard navigation and recent results as functional references.
+
+The final public sample's highest upper delay was 516.83 ms. Across the worker restart the next delivery took 2.771037 s. The public deadline conflict described above remains unresolved. The private task and submission state require the entrant dashboard.
+
+On 27 December at seq 9916 the application ledger recorded 780.865 total and 8.465 interactive neurons UTC. Recent metered commentary projected 4073.3 neurons/day at the configured pace. The app reserves capacity before provider calls. Its ledger covers this app only. The user estimates $121.21 in AWS credits. The expired CLI session prevented a balance and expiry check. The root volume had 26 GiB free. TLS was valid through 26 March 2027, local recovery was enabled and its last check succeeded. Availability through January depends on the single host, credits, public IP, DNS and provider limits.
+
+The two-team demo continues. Introducing a league would change the mapping from innings to squads and affect historical card reconstruction, the next-match pick window and per-match standings. Season tables, knockouts, historical Ask and season statistics are deferred. Legacy results can lack a margin. Mobile voice and notification delivery still need hardware validation.
+
+### Three-line submission draft
+
+> Follow simulated five-over cricket with live player figures, recent results and delivery replay.\
+> Predict the next over, recover your picks across sessions and chat with AI moderation.\
+> Ask about the score, hear a delivery or review three AI-ranked moments. Tested with 50 simultaneous clients.

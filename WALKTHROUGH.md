@@ -31,3 +31,10 @@ Allow 20 minutes. Only describe work you can explain and verify. Read the bluepr
 3. Pick the next over with a fan session. Follow the pick into the recent results and explain a partial chase. Show one committed delivery, commentary with the same sequence and the separate approval of fan chat.
 4. In Ask, try Partnership and a player stats chip. Compare the direct stored answer with Score, where a hosted model selects an allowed intent. Try an unsupported question. Only press read aloud if you want sound.
 5. Describe the idle disconnect fault. A quiet socket had no outgoing send to reveal a disconnect. Show the receive watcher in server.py and the test with no deliveries. Explain the public 395.7 ms maximum, clock bounds, the 3.089 s maintenance exception, the single-host limit and your own review of the AI-authored code.
+
+## Round 2 rehearsal
+
+- Read the two batting figures as runs and balls, then read the bowler as wickets and runs conceded. Compare each with the current scorecard. Find a completed match under Recent results and reconstruct the first total from the chase target.
+- Compare the live over in the strip with the labelled prediction innings and over. Explain why a wide can close entry without changing the legal count. Reload after a pick. Inspect my-picks and explain how the bearer identifies the fan and how PostgreSQL prevents double awards.
+- Open Fan chat in two independent browser profiles. Moderation precedes the database insert. The insert produces the ID and timestamp. Explain how identical IDs arriving over HTTP and WebSocket collapse to one message.
+- Explain the 516.83 ms upper estimate, the 2.771037 s restart interval, the one pending line followed by a complete audit, the simulated device checks and the competing deadlines. Rehearse the bounded Ask vocabulary and the difference between a scorecard answer and a hosted intent selection.
