@@ -543,3 +543,9 @@ main > [role="alert"] {
   font-size: 14px;
   padding: 8px 12px;
 }
+
+.chat time {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  margin-right: 0.4rem;
+}

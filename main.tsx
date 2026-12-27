@@ -4,9 +4,15 @@ import { commentaryText, receipt, chase, Ball, next, append } from "./feeds";
 import "./style.css";
 
 type Fan = { token: string; user: { name: string; id: number } };
-type Message = { id: number; name: string; text: string };
+type Message = { created?: string; id: number; name: string; text: string };
 type Rank = { id: number; name: string; points: number };
 const path = "/api/matches/demo/";
+function batterScore(ball: Ball, name: string | undefined) {
+  if (!name) return "";
+  const figures = ball.batting?.[name];
+  return `${name} ${figures?.runs ?? 0} (${figures?.balls ?? 0})`;
+}
+
 const tabs = ["Commentary", "Fan chat", "Ask AI"];
 const labels: Record<string, string> = {
   wd: "Wide",
@@ -143,7 +149,12 @@ function App() {
     });
   }
   const [mic, listening] = useState(false);
-  const [pick, save] = useState("");
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const [pickError, setPickError] = useState(false);
+  const [refresh, syncPicks] = useState(0);
+  const [results, setResults] = useState<
+    Pick<Ball, "cycle" | "result" | "margin" | "target" | "runs" | "wickets">[]
+  >([]);
   const dialog = useRef<HTMLDialogElement>(null);
   const chat = useRef<HTMLDivElement>(null);
   const [firstCard, rememberFirst] = useState<Ball | null>(() =>
@@ -194,7 +205,7 @@ function App() {
   function logout() {
     sign(null);
     sessionStorage.removeItem("fan");
-    save("");
+    setPicks({});
   }
   useEffect(() => {
     let closed = false,
@@ -384,16 +395,69 @@ function App() {
   }
   const [cycle, innings, over] = s ? next(s) : [0, 0, 0];
   const key = [fan?.user.id, cycle, innings, over].join("/");
-  const chosen = pick.startsWith(key + " ")
-    ? pick.split(" ")[1]
-    : sessionStorage.getItem(key);
+  useEffect(() => {
+    if (!fan || status !== "Live") return;
+    let active = true;
+    const retry = () => syncPicks((n) => n + 1);
+    window.addEventListener("focus", retry);
+    fetch(path + "my-picks", {
+      headers: { Authorization: "Bearer " + fan.token },
+    })
+      .then(async (response) => {
+        if (!active) return;
+        if (response.status === 401) return logout();
+        if (!response.ok) throw Error();
+        const rows: {
+          cycle: number;
+          innings: number;
+          over: number;
+          bucket: string;
+        }[] = await response.json();
+        if (!active) return;
+        const saved = Object.fromEntries(
+          rows.map((row) => [
+            [fan.user.id, row.cycle, row.innings, row.over].join("/"),
+            row.bucket,
+          ]),
+        );
+        setPicks(saved);
+        setPickError(false);
+      })
+      .catch(() => {
+        if (active) setPickError(true);
+      });
+    return () => {
+      active = false;
+      window.removeEventListener("focus", retry);
+    };
+  }, [fan, status, key, refresh]);
+  const finishedCycle = s?.result ? s.cycle : (s?.cycle ?? 1) - 1;
+  useEffect(() => {
+    if (!finishedCycle || status !== "Live") return;
+    let active = true;
+    fetch(path + "results")
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then((rows) => {
+        if (active) setResults(rows);
+      })
+      .catch(() => {
+        if (active) setResults([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [finishedCycle, status]);
+  const chosen = picks[key];
   // A fan can have both a live pick and a settled one in the replay window.
   const receipts = new Map<string, string>();
   if (fan) {
     for (const ball of feed.slice().reverse()) {
       const id = [fan.user.id, ball.cycle, ball.innings, ball.over].join("/");
       if (receipts.has(id)) continue;
-      const bucket = sessionStorage.getItem(id);
+      const bucket = picks[id];
       if (bucket) {
         receipts.set(
           id,
@@ -497,13 +561,19 @@ function App() {
               {s.onStrike && (
                 <div className="pair">
                   <span>
-                    On strike <strong>{s.onStrike}</strong>
+                    On strike <strong>{batterScore(s, s.onStrike)}</strong>
                   </span>
                   <span>
-                    Non-striker <strong>{s.nonStriker}</strong>
+                    Non-striker <strong>{batterScore(s, s.nonStriker)}</strong>
                   </span>
                   <span>
-                    Bowling <strong>{s.nextBowler}</strong>
+                    Bowling (W/R){" "}
+                    <strong>
+                      {s.nextBowler}{" "}
+                      {s.nextBowler &&
+                        (s.bowling?.[s.nextBowler]?.wickets ?? 0)}
+                      /{s.nextBowler && (s.bowling?.[s.nextBowler]?.runs ?? 0)}
+                    </strong>
                   </span>
                   <span>
                     Partnership{" "}
@@ -593,7 +663,16 @@ function App() {
                         {!messages.length && "Start the conversation."}
                         {messages.map((m) => (
                           <p key={m.id}>
-                            <strong>{m.name}</strong> {m.text}
+                            <strong>{m.name}</strong>{" "}
+                            {m.created && (
+                              <time dateTime={m.created}>
+                                {new Date(m.created).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </time>
+                            )}{" "}
+                            {m.text}
                           </p>
                         ))}
                       </div>
@@ -680,9 +759,23 @@ function App() {
                   </small>
                   <h2>Predict runs in over {over}</h2>
                   <p>
+                    {s.end
+                      ? "Innings complete"
+                      : s.started
+                        ? "In play: over " + s.over
+                        : "Completed: over " + s.over}
+                    . Picks close on the first delivery, including wides and
+                    no-balls.
+                  </p>
+                  {fan && pickError && (
+                    <button onClick={() => syncPicks((n) => n + 1)}>
+                      Retry loading picks
+                    </button>
+                  )}
+                  <p>
                     {chosen
                       ? "Locked in · " + chosen
-                      : "Pick total runs including extras. A wide or no-ball also locks the over."}
+                      : "Choose the total including extras."}
                   </p>
                   <div className="buckets">
                     {["0-5", "6-10", "11+"].map((bucket) => (
@@ -693,14 +786,17 @@ function App() {
                         onClick={() => {
                           if (!fan) return login();
                           act(async () => {
-                            await request(path + "predictions", {
-                              cycle,
-                              innings,
-                              over,
-                              bucket,
-                            });
-                            sessionStorage.setItem(key, bucket);
-                            save(key + " " + bucket);
+                            try {
+                              await request(path + "predictions", {
+                                cycle,
+                                innings,
+                                over,
+                                bucket,
+                              });
+                            } finally {
+                              syncPicks((n) => n + 1);
+                            }
+                            setPicks((old) => ({ ...old, [key]: bucket }));
                           });
                         }}
                       >
@@ -710,7 +806,10 @@ function App() {
                   </div>
                   <p>Exact +10 pts　·　Adjacent +3 pts</p>
                   {receipts.size > 0 && (
-                    <section aria-label="Your recent predictions">
+                    <section
+                      aria-label="Your recent predictions"
+                      aria-live="polite"
+                    >
                       <h3>Your recent picks</h3>
                       {Array.from(receipts, ([id, message]) => (
                         <p key={id}>{message}</p>
@@ -816,6 +915,7 @@ function App() {
                 )}
                 <article className="card">
                   <h2>Leaderboard</h2>
+                  <small>Match {s.cycle} / Top 50</small>
                   {!leaders.length && <p>Waiting for the first scored pick.</p>}
                   {leaders.map((r, i) => (
                     <div className="rank" key={r.id}>
@@ -825,6 +925,22 @@ function App() {
                     </div>
                   ))}
                 </article>
+                {results.length > 0 && (
+                  <article className="card">
+                    <h2>Recent results</h2>
+                    {results.map((game) => (
+                      <p key={game.cycle}>
+                        <strong>
+                          Match {game.cycle} / {game.result}
+                          {game.margin && " by " + game.margin}
+                        </strong>
+                        <br />
+                        First innings {game.target - 1} / Chase {game.runs}/
+                        {game.wickets}
+                      </p>
+                    ))}
+                  </article>
+                )}
               </aside>
             </div>
           </>

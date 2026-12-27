@@ -259,3 +259,27 @@ async def test_first_card_in_chase(demo):
     assert m["firstCard"] == previous
     assert m["seq"] == chase["seq"]
     assert m["target"] == previous["runs"] + 1
+
+
+async def test_private_picks_and_completed_results(demo):
+    server, fan, sent = demo
+    await server.predict(server.Pick(innings=1, over=1, bucket="6-10"), fan)
+    response = server.Response()
+    assert await server.my_picks(response, {"id":fan["id"]+1}) == []
+    assert response.headers["Cache-Control"] == "private, no-store"
+    assert (await server.my_picks(response, fan))[0]["points"] is None
+    assert await server.results() == []
+    for _ in range(100):
+        ball = await server.tick(True)
+        if ball.get("result"):
+            break
+    assert ball.get("result")
+    first_over = next(e for e in sent if e["type"]=="ball" and e["complete"])
+    assert await server.my_picks(response, fan) == [
+        dict(cycle=1, innings=1, over=1, bucket="6-10", points=first_over["awards"]["6-10"])
+    ]
+    result = (await server.results())[0]
+    assert result["result"] == ball["result"]
+    assert result["runs"] == ball["runs"]
+    await server.tick(True)
+    assert await server.results() == [result]

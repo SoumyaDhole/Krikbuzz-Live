@@ -280,7 +280,7 @@ async def matches():
                 dict(m)
                 for m in reversed(
                     await pool.fetch(
-                        "select messages.id,name,body as text from messages join fans on fan=fans.id where match='demo' order by messages.id desc limit 40"
+                        "select messages.id,name,body as text,created from messages join fans on fan=fans.id where match='demo' order by messages.id desc limit 40"
                     )
                 )
             ],
@@ -418,6 +418,38 @@ async def predict(body: Pick, user=Depends(fan)):
     return dict(cycle=cycle, **body.model_dump(exclude={"cycle"}))
 
 
+@app.get(prefix + "/my-picks", dependencies=[Depends(match)])
+async def my_picks(response: Response, user=Depends(fan)):
+    response.headers["Cache-Control"] = "private, no-store"
+    cycle = (await current())["cycle"]
+    rows = await pool.fetch(
+        """select cycle, innings, over_no as "over", bucket, points from picks
+        where match='demo' and fan=$1 and cycle between $2::int - 1 and $2::int + 1
+        order by cycle desc, innings desc, over_no desc limit 4""",
+        user["id"],
+        cycle,
+    )
+    return [dict(row) for row in rows]
+
+
+@app.get(prefix + "/results", dependencies=[Depends(match)])
+async def results():
+    state = await current()
+    last = state["cycle"] if state.get("result") else state["cycle"] - 1
+    rows = await pool.fetch(
+        """select final.data from generate_series($1::int, greatest(1, $1 - 4), -1) as games(n)
+        cross join lateral (
+            select data from balls where match='demo' and cycle=games.n
+            order by seq desc limit 1
+        ) as final order by games.n desc""",
+        last,
+    )
+    return [
+        {key: ball.get(key) for key in ("cycle", "target", "runs", "wickets", "result", "margin")}
+        for (ball,) in rows if ball.get("result")
+    ]
+
+
 @app.get(prefix + "/leaderboard", dependencies=[Depends(match)])
 async def leaderboard():
     return await board(pool, (await current())["cycle"])
@@ -442,12 +474,12 @@ async def chat(body: Chat, user=Depends(fan)):
         ):
             raise HTTPException(429, "Five messages per ten seconds")
         await ai.moderate(body.text)
-        mid = await db.fetchval(
-            "insert into messages(match,fan,body,created) values('demo',$1,$2,clock_timestamp()) returning id",
+        mid, created = await db.fetchrow(
+            "insert into messages(match,fan,body,created) values('demo',$1,$2,clock_timestamp()) returning id,created",
             user["id"],
             body.text,
         )
-    event = dict(type="chat", id=mid, name=user["name"], text=body.text)
+    event = dict(type="chat", id=mid, name=user["name"], text=body.text, created=created.isoformat())
     await notify(event)
     return event
 

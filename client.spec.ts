@@ -20,12 +20,26 @@ for (const width of [380, 1280]) {
     await page.getByRole("button", { name: "Create account" }).press("Enter");
     await expect(page.locator("dialog")).not.toBeVisible();
     await page.locator(".buckets button").first().click();
-    await expect(page.locator(".buckets button").first()).toBeDisabled();
+    await expect(page.getByText(/Locked in|Pick 0-5/).first()).toBeVisible();
+    const second = await context.newPage();
+    await second.addInitScript(
+      (value) => {
+        sessionStorage.fan = value;
+      },
+      await page.evaluate(() => sessionStorage.fan),
+    );
+    await second.goto(url);
+    await expect(second.getByText(/Locked in|Pick 0-5/).first()).toBeVisible({
+      timeout: 12000,
+    });
+    await expect(second.getByText("Recent results")).toBeVisible();
+    await second.close();
     await page.getByText("Fan chat", { exact: true }).click();
     const text = "Great game " + width;
     await page.getByLabel("Fan chat").fill(text);
     await page.getByLabel("Fan chat").press("Enter");
     await expect(page.locator(".chat")).toContainText(text, { timeout: 12000 });
+    await expect(page.locator(".chat time").last()).toBeVisible();
     await page.getByText("Ask AI", { exact: true }).click();
     const result = page.waitForResponse((r) => r.url().endsWith("/ask"));
     await page.getByText("Score", { exact: true }).click();
