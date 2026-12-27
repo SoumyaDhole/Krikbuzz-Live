@@ -59,3 +59,9 @@ For the round4-scorecards candidate, focus View scorecards under Recent results 
 Use the deployed match for the main demonstration. Read a commentary line, point to its sequence, then find the same player and event in replay. Explain why an uninterrupted score can coexist with a missed line. Compare the 495.64 ms upper delay to the one-second target and describe the ten reconnects. Explain which Ask answers use a model-selected intent and where the arithmetic happens.
 
 For the candidate show the missed commentary browser test. Explain the 503, the retry and the sequence-only merge. The archive rehearsal uses completed match 246 from replay. Identify both steps as preview features until the release is verified.
+
+## Round 11 rehearsal
+
+On the public demo, compare the score and wickets with the batting card and extras. Explain how a wide affects the total, legal count and prediction lock. Describe the 362.37 ms calibrated upper bound, the 50 fans and the ten who resumed. Compare a hosted score answer with its delivery window and explain the usage gate. Use the live three-line draft in REPORT.md.
+
+On the candidate, open the chat subscription test. Explain why a ball cursor cannot recover a fan message and why a slow HTTP response can overwrite live points. Show one approved message arriving through two paths with one ID. Open Ask AI and pick Last match result. Compare both scores against Recent results and the completed cards. Explain how a chase ending at 47 against 51 produces a four-run margin. Distinguish the stored lookup from the model's selection of the top scorer tool. The entrant reviews the entry and gives the personal walkthrough.

@@ -107,3 +107,15 @@ Planning inputs remain the supplied AWS estimate of USD 121.21 and the earlier c
 > Follow a simulated five-over chase with live scorecards, free hits and wicket history.<br>
 > Predict an over, track your points and join moderated fan chat.<br>
 > Ask about the score or hear delivery commentary. Tested with 50 simultaneous fans.
+
+## Round 11 handover / 27 December 2026 IST
+
+[Public demo](https://krikbuzz.13-233-154-255.sslip.io/) · [Repository](https://github.com/SoumyaDhole/Krikbuzz-Live) · [Last recorded deployment](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/177bf3cfd65add53c777cd7d016eda768ff5d713) · [Round 11 preview](https://github.com/SoumyaDhole/Krikbuzz-Live/tree/round11-reconnect) · [CI](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52081958651)
+
+Use the Round 10 three-line draft for the live application. In a fresh 50-client sample the largest calibrated upper delay was 362.37 ms. Ten clients resumed and replay agreed across thirteen deliveries. A separate check covered 338 stored deliveries. All contained commentary consistent with the recorded player and event. Five live Ask replies agreed with replay. See [the matrix](TEST_MATRIX.md) for scope and limits.
+
+The candidate improves reading overs, reconnecting chat and leaderboard order. It reports joint top scorers and reads the last completed match from the archived innings. On a local replay of match 252 the result was 51/1 against 47/2, a four-run win. These changes await deployment. The archive endpoint returned 404 publicly. SSH timed out and AWS authentication expired. The app's earlier projection of about 4,070 neurons/day for commentary and the owner's credit estimate are planning figures. Account-wide usage, credit balance, expiry and uptime through 31 January need operator verification. Synthetic voice and push checks leave microphone capture and physical delivery open.
+
+The league remains deferred. The score engine derives players from innings number and historical replay rebuilds innings using fixed teams. Rotating squads requires committing a fixture identity with each match and testing picks that cross a season boundary. The single five-over simulation continued throughout the sample.
+
+The [public event rules](https://acciojob.com/aiopen/rules) list 26 December at 11:59 PM IST. The supplied brief lists 27 December. The signed-in task and entry state require the entrant's own check. The [LiveScore cricket overview](https://www.livescore.com/en/cricket/) and [Cricbuzz commentary and overs](https://www.cricbuzz.com/live-cricket-scores/129420/ind-vs-eng-2nd-t20i-india-tour-of-england-2026) were reviewed for score navigation and over context.

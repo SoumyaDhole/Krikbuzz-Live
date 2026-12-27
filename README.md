@@ -110,3 +110,9 @@ GET /api/matches/demo/results/{cycle} takes the positive match number in Recent 
 ## Round 10 preview
 
 Commentary includes the match number on deliveries from the previous game. When a line stays delayed, the live client checks for saved commentary automatically. A fan can keep reading or switch tabs while the score moves on. The live release and the tested preview are tracked in [the handover](REPORT.md).
+
+## Round 11 preview
+
+Read the current over strip for legal balls and the prediction panel for the upcoming match, innings and over. A wide or no-ball can leave a new over at zero legal balls while already closing entry. A correct range earns 10 points, a neighbouring range earns 3 and the remaining choice earns zero.
+
+Open Fan chat after reconnecting to refresh the last 40 approved messages. In Ask AI, sign in and choose Last match result. The answer gives the completed match number, both scores and the recorded result. Tied top scorers share the lead. The archive and historical answer require the matching preview server. [Release state](PROJECT_STATUS.md) and [test results](TEST_MATRIX.md).
