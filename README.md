@@ -126,3 +126,10 @@ This build is on [round12-fair-play](https://github.com/SoumyaDhole/Krikbuzz-Liv
 ## Round 13 preview
 
 On [the preview branch](https://github.com/SoumyaDhole/Krikbuzz-Live/tree/round13-stalled-feed), a twelve-second gap in score deliveries changes Live to Reconnecting even when fan messages keep arriving. The saved score shows the last delivery time. Predictions pause while the client checks the missing sequence. Live returns after a new delivery or a successful catch-up following that stall. See [browser verification](TEST_MATRIX.md).
+
+
+## Round 14 preview
+
+Open **Partnerships** above Batting to see each pair's runs and legal balls. The team gets a run on a wide or no-ball. Neither advances the ball count. A dismissal closes the stand and identifies the departing batter and the bowler. A partner who never faced a delivery appears with zero balls. During a chase, open the first innings card to compare pairs.
+
+Sign in and select **Ask AI > Best partnership** to see every pair tied for the highest runs in the current innings. The server reads the stored scorecard directly. Older completed cards can lack partnership history. This feature is on [round14-partnerships](https://github.com/SoumyaDhole/Krikbuzz-Live/tree/round14-partnerships). See [release status](PROJECT_STATUS.md).

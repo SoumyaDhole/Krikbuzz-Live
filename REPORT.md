@@ -139,3 +139,22 @@ The [rules](https://acciojob.com/aiopen/rules) list 26 December at 11:59 PM IST 
 Public replay advanced through 15997. The 50-client upper maximum was 420.06 ms with ten reconnects. [Evidence](TEST_MATRIX.md) covers M1 through M7 and bonuses. Use the Round 10 submission draft and the deployed scorecard for the [walkthrough](WALKTHROUGH.md). The preview adds recovery when scores freeze despite an open socket. Preview assets require the matching server for the accumulated scorecard and Ask changes.
 
 Operator SSH timed out and AWS credentials were unavailable. The last deployment hash comes from the Round 3 checkpoint. The daily application gates are 8,800 neurons overall and 2,800 interactive. Current consumption, AWS credit balance and expiry, and availability through January 31 require account and host verification. Preserve the existing five-over loop and replay identities. The participant checks the conflicting public dates in the signed-in portal, reviews the work and submits personally.
+
+
+## Round 14 handover / 27 December 2026 IST
+
+[Live match](https://krikbuzz.13-233-154-255.sslip.io/) / [Repository](https://github.com/SoumyaDhole/Krikbuzz-Live) / [Last recorded deployment](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/177bf3cfd65add53c777cd7d016eda768ff5d713) / [Candidate](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/d3bd054f82fd36ef37c72481cf819ca87509c421) / [Passing CI](https://github.com/SoumyaDhole/Krikbuzz-Live/actions/runs/52088416238)
+
+The public application answered health checks and ordered replay. The last recorded application was 177bf3cfd65add53c777cd7d016eda768ff5d713. Two pinned SSH attempts timed out. The live archive returned 404. The preview on round14-partnerships includes the pending Rounds 4 and 10 through 13. Its scorecard now shows runs, legal balls and dismissals for each batting pair. Best partnership includes joint leaders and reads the current innings without a provider call. A zero-ball partner appears in the batting card. Legacy completed innings can lack the breakdown.
+
+[Acceptance evidence](TEST_MATRIX.md) covers the blueprint's 100 mandatory points as test areas. The 50-client run measured a maximum upper latency of 292.87 ms over the first five deliveries. Ten reconnected. A separate replay check matched every sampled batter and event across 309 commentary lines. The candidate independently reproduced seven complete innings from the public stream. Chromium, PostgreSQL, CI and a local two-innings demonstration passed. The browser preview used replay for archives. Existing Redis evidence covers two workers on a single host. Device voice, installation and external push still need physical testing.
+
+The current planning inputs are the owner's USD 121.21 and 10,000 neurons per day. Earlier ball inference projected about 4,070 neurons daily. The app reserves up to 8,800 overall and 2,800 interactive. The new question adds no provider traffic. SSH timeout and unavailable AWS credentials prevent fresh verification of host usage, billing, expiry and capacity through January 31. The availability workflow remains configured. HTTPS health and the probe passed in this window. The five-over demo continues with two squads. A league still requires fixed fixture identities that survive team changes and late predictions across cycles. Its rollout awaits reliable host access, backups and settlement regression coverage.
+
+The [public rules](https://acciojob.com/aiopen/rules) specify 26 December at 11:59 PM IST, a live URL through 31 January and a personal AI walkthrough. The supplied project blueprint specifies 27 December. The signed-in task determines participant status. The public pages did not expose the full participant task. [Cricbuzz live matches](https://www.cricbuzz.com/) provided a reference for identifying the batting side and chase situation. The [walkthrough](WALKTHROUGH.md) covers the scoring rules, delivery replay, AI boundaries and browser regression.
+
+### Three-line description for the public version
+
+> Follow a continuous simulated five-over match with live scorecards, free hits and commentary.<br>
+> Predict the next over, track points and chat with other fans under AI moderation.<br>
+> Ask about stored scores or review three AI-ranked highlights. Tested with 50 simultaneous fans.

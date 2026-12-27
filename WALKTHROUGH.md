@@ -79,3 +79,12 @@ Explain why simulation needs a fresh draw while historical reconstruction uses t
 Show the public score advancing, then disconnect the browser for several deliveries. Point out the saved timestamp. Restore connectivity and check that the newest commentary rows are consecutive. Explain why a chat arriving over the same connection cannot prove the score is current.
 
 For the candidate, run the silent socket case in client.spec.ts with a preview server. Pause on the chat message at eight seconds. Show the saved score after twelve seconds and the second subscription with the same cursor. The next snapshot adds two deliveries. Show the replay cursor and check the first three rows in reverse chronological order. Explain how the server rejects late picks during a disconnect.
+
+
+## Round 14 / Why the pair matters
+
+Use the public app for the current stand. Read the runs and legal balls beside the two batters. Explain why the partnership can increase on a wide with no increase in balls.
+
+Use the preview for Partnerships and Best partnership. Open both innings and sum the stands against the total. In the regression case, a wide, no-ball and single give three runs. Four dots and the dismissal complete six legal balls. The outgoing pair gets 3 (6). A three on the next ball brings the next pair level. Explain why Ask lists both leaders, how a wicket at the end of the over changes the incoming striker and how the PostgreSQL upgrade test protects earlier deliveries.
+
+For the personal walkthrough identify Codex's scoring, UI and testing contributions. Explain the initial browser failure where the over selector counted both lists and how separate disclosure classes fixed it. The entrant reviews and explains the implementation personally.
