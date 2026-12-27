@@ -309,6 +309,54 @@ function ResultCards({ cycle }: { cycle: number }) {
   );
 }
 
+type League = {
+  season: { first: number; games: string[][]; squads: Record<string, string[]> } | null;
+  table: {name: string; played: number; wins: number; points: number}[];
+};
+
+function LeagueCard({match, status}: {match: Ball; status: string}) {
+  const [league, update] = useState<League>();
+  const [retry, refresh] = useState(0);
+  const [failed, fail] = useState(false);
+  const [mode, choose] = useState("Fixtures");
+  useEffect(() => {
+    let active = true;
+    if (status !== "Live") return;
+    fail(false);
+    fetch(path + "league").then(r => {
+      if (!r.ok) throw Error();
+      return r.json();
+    }).then(data => {
+      if (active) update(data);
+    }).catch(() => { if (active) fail(true); });
+    return () => { active = false; };
+  }, [match.cycle, match.result, retry, status]);
+  const schedule = league?.season;
+  return <article className="card" id="league">
+    <h2>Five5 league</h2>
+    {failed ? <button onClick={()=>refresh(retry+1)}>Retry league</button> :
+    !league ? <p>{status === "Live" ? "Loading fixtures..." : "Reconnect for fixtures"}</p> :
+    !schedule ? <p>The league starts after this match.</p> : <>
+      <small>Game {match.cycle - schedule.first + 1} of {schedule.games.length} / Round robin</small>
+      <div className="switcher">{["Fixtures","Table","Squads"].map(x=>
+        <button key={x} aria-pressed={mode===x} onClick={()=>choose(x)}>{x}</button>)}</div>
+      {mode==="Fixtures" ? schedule.games.map(([a,b],i)=>{
+        const id=schedule.first+i;
+        return <div className="fixture" key={id} aria-current={id===match.cycle?"true":undefined}>
+          <small>#{id}</small><span>{a} <small>vs</small> {b}</span>
+          {id<match.cycle || (id===match.cycle && match.result) ? <ResultCards cycle={id}/> :
+            <strong>{id===match.cycle?"Live":id===match.cycle+1?"Next":"Soon"}</strong>}
+        </div>
+      }) : mode==="Table" ? <>
+        <table className="batters"><caption>Win 2 / Tie 1 / Loss 0. Equal points sorted by wins then name.</caption>
+          <thead><tr><th>Team</th><th>Played</th><th>Won</th><th>Pts</th></tr></thead>
+          <tbody>{league.table.map(t=><tr key={t.name}><td>{t.name}</td><td>{t.played}</td><td>{t.wins}</td><td>{t.points}</td></tr>)}</tbody>
+        </table>
+      </> : Object.entries(schedule.squads).map(([name,players])=><div key={name} className="squad"><strong>{name}</strong><p>{players.join(", ")}</p></div>)}
+    </>}
+  </article>;
+}
+
 function App() {
   const [feed, setFeed] = useState<Ball[]>(() =>
     JSON.parse(localStorage.lastScore || "[]"),
@@ -322,6 +370,23 @@ function App() {
     JSON.parse(sessionStorage.fan || "null"),
   );
   const [tab, select] = useState(tabs[0]);
+  const [compact, condense] = useState(false);
+  useEffect(()=>{
+    const sync=()=>condense(window.scrollY>160);
+    sync();
+    window.addEventListener("scroll",sync,{passive:true});
+    return ()=>window.removeEventListener("scroll",sync);
+  },[]);
+  const [section, show] = useState("Live");
+  function navigate(name: string) {
+    if (name !== "Live" && autoRead) {
+      window.speechSynthesis.cancel();
+      setAutoRead(false);
+    }
+    show(name);
+    if (tabs.includes(name)) select(name);
+    window.scrollTo(0, 0);
+  }
   const [signup, register] = useState(true);
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
@@ -382,7 +447,7 @@ function App() {
   const [pickError, setPickError] = useState(false);
   const [refresh, syncPicks] = useState(0);
   const [results, setResults] = useState<
-    Pick<Ball, "cycle" | "result" | "margin" | "target" | "runs" | "wickets">[]
+    Pick<Ball, "cycle" | "result" | "margin" | "fielding" | "team" | "target" | "runs" | "wickets">[]
   >([]);
   const dialog = useRef<HTMLDialogElement>(null);
   const [sending, setSending] = useState(false);
@@ -437,10 +502,26 @@ function App() {
   useEffect(() => {
     if (firstCard) localStorage.firstCard = JSON.stringify(firstCard);
   }, [firstCard]);
+  const [autoRead, setAutoRead] = useState(false);
+  const spoken = useRef(0);
   const latestLine = feed
     .slice()
     .reverse()
     .find((b) => b.line && b.cycle === s?.cycle && b.innings === s?.innings);
+  useEffect(() => {
+    if (!autoRead || !latestLine?.line || latestLine.seq <= spoken.current || status !== "Live") return;
+    spoken.current = latestLine.seq;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(latestLine.line);
+    utterance.lang = "en-IN";
+    utterance.onerror = event => {
+      if (!["canceled", "interrupted"].includes(event.error)) {
+        setAutoRead(false);
+        warn("Audio stopped. Check device speech settings.");
+      }
+    };
+    window.speechSynthesis.speak(utterance);
+  }, [autoRead, latestLine, status]);
   async function request(url: string, data?: object) {
     const r = await fetch(url, {
       method: data ? "POST" : "GET",
@@ -677,7 +758,8 @@ function App() {
   }, [messages, tab]);
   async function ask(question: string) {
     reply("");
-    reply((await request(path + "ask", { question })).answer);
+    const result = await request(path + "ask", { question });
+    reply(result.answer);
   }
   function voice() {
     if (!fan) return login();
@@ -820,7 +902,7 @@ function App() {
           </button>
         </div>
       </header>
-      <main>
+      <main data-view={section}>
         <div className="title">
           {"Notification" in window &&
             "PushManager" in window &&
@@ -838,7 +920,7 @@ function App() {
                     : "Wicket alerts"}
               </button>
             )}
-          <h1>Match centre</h1>
+          <h1>Five5 League</h1>
           <span role="status" className={status === "Live" ? "online" : ""}>
             {status}
           </span>
@@ -855,18 +937,19 @@ function App() {
             {status !== "Live" && (
               <p>Saved score at {new Date(s.at).toLocaleString()}</p>
             )}
-            <section className="hero">
-              <div className="art" aria-hidden="true">
-                <div className="pitch">
-                  <b />
-                  <b />
-                  <b />
-                </div>
-              </div>
+            <div className="dock" data-compact={compact}>
+              <div className="ticker">{s.team} <b>{s.runs}/{s.wickets}</b> {s.overs} ov <span>{s.target && !s.end ? (s.target-s.runs)+" off "+(30-s.legal) : "Innings "+s.innings}</span></div>
+              <nav aria-label="Match centre">
+                {["Live","Scorecard","Predict","League","Results","Ranks","Recap","Chat"].map(item=>
+                  <button key={item} aria-pressed={section===item} onClick={()=>{select(item==="Recap"?tabs[2]:item==="Chat"?tabs[1]:tabs[0]); navigate(item)}}>{item}</button>)}
+              </nav>
+            </div>
+            <section className="hero" data-club={s.team.split(" ")[0]}>
               <small>
-                SIMULATION &nbsp; / &nbsp; FIVE5 &nbsp; / &nbsp; MATCH {s.cycle}
+                SIMULATED CRICKET / MATCH {s.cycle}
               </small>
-              <h2>
+              <h2 className="versus">
+                <span aria-hidden="true" className="crest">{s.team.split(" ").map(w=>w[0]).join("")}</span>
                 {s.team}{" "}
                 <span>
                   vs{" "}
@@ -878,11 +961,11 @@ function App() {
                 <span>/{s.wickets}</span> <small>{s.overs} ov</small>
               </div>
               <div>
-                Innings {s.innings}　·　Run rate {s.rate.toFixed(2)}{" "}
-                {s.target ? "　·　Target " + s.target : ""}
+                Innings {s.innings} / Run rate {s.rate.toFixed(2)}
+                {s.target ? " / Target " + s.target : ""}
               </div>
               {previous && s.innings === 1 && (
-                <p>
+                <p className="previous">
                   Match {previous.cycle} / {previous.result}
                   {previous.margin && " by " + previous.margin}
                 </p>
@@ -915,7 +998,7 @@ function App() {
                 </div>
               )}
               <div className="strip">
-                {overProgress(s)} · {s.overRuns} runs{" "}
+                <span>{overProgress(s)} · {s.overRuns} runs</span>
                 {s.freeHit && <strong role="status">Free hit next</strong>}
                 {feed
                   .filter(
@@ -932,14 +1015,20 @@ function App() {
               </div>
             </section>
             <div className="grid">
-              <article>
+              {section === "League" && <LeagueCard match={s} status={status}/>}
+              <article className="centre">
                 <nav aria-label="Match features">
                   {tabs.map((t) => (
                     <button
                       key={t}
                       aria-pressed={tab === t}
                       onClick={() => {
+                        if (t !== tabs[0] && autoRead) {
+                          window.speechSynthesis.cancel();
+                          setAutoRead(false);
+                        }
                         select(t);
+                        if (section !== "Live") show("Live");
                         warn("");
                       }}
                     >
@@ -956,11 +1045,17 @@ function App() {
                   >
                     {latestLine?.line && (
                       <div className="listen">
-                        AI commentary / #{latestLine.seq}
-                        <ReadAloud
+                        <strong>AI commentary</strong>
+                        {"speechSynthesis" in window && window.SpeechSynthesisUtterance && <button
+                          aria-pressed={autoRead} onClick={()=>{
+                            if (autoRead) window.speechSynthesis.cancel();
+                            else spoken.current=0;
+                            setAutoRead(!autoRead);
+                          }}>{autoRead?"Stop audio":"Listen live"}</button>}
+                        {!autoRead && <ReadAloud
                           label="Read latest line"
                           text={latestLine.line}
-                        />
+                        />}
                       </div>
                     )}
                     {feed
@@ -975,7 +1070,8 @@ function App() {
                           <b data-ball={b.event}>{b.event}</b>
                           <div>
                             <strong>{labels[b.event]}</strong>
-                            <p>{commentaryText(b, s)}</p>
+                            <p>{b.line?.startsWith(b.player + " ") && b.line.includes(". ") && b.line.slice(b.player.length+3).includes(b.player)
+                            ? b.line.slice(b.player.length + 3) : commentaryText(b,s)}</p>
                           </div>
                           <span>
                             {b.runs}/{b.wickets}
@@ -993,6 +1089,12 @@ function App() {
                         aria-label="Recent messages"
                         tabIndex={0}
                       >
+                        <div className="reaction">
+                          <small>Simulated match reaction</small>
+                          <div>{s.event === "W" ? "Wicket! How does that change your next pick?" :
+                            s.event === 6 || s.event === 4 ? s.player + " hits a boundary. How many will this over cost?" :
+                            s.result ? s.result : s.end ? "Target set. Can the chasing team get there?" : s.target ? chase(s) : s.team + " are " + s.runs + "/" + s.wickets + ". What total would you back?"}</div>
+                        </div>
                         {!messages.length && "Start the conversation."}
                         {messages.map((m) => (
                           <p key={m.id}>
@@ -1011,13 +1113,33 @@ function App() {
                       </div>
                     ) : (
                       <div className="ask">
-                        <h2>Ask the match</h2>
+                        <h2>{section==="Recap"?"AI highlights":"Ask the match"}</h2>
+                        <button className="recap"
+                          disabled={busy}
+                          onClick={() => {
+                            if (!fan) return login();
+                            act(async () => {
+                              reply("");
+                              const r = await request(path + "summary");
+                              reply([r.summary, ...r.highlights].join(" | "));
+                            });
+                          }}
+                        >
+                          Innings recap
+                        </button>
+                        <p className="answer" role="status">{busy?"Checking match data...":answer.split(" | ").map((line,i)=> <span key={i}>{line}</span>)}</p>
+                        {answer && (
+                          <ReadAloud text={answer} label="Read answer aloud" />
+                        )}
+                        {section==="Recap" && !answer && <p>See the top three moments from the latest completed innings.</p>}
                         <p>
                           Ask about the live match. Player stats come from the
                           current innings scorecard.
                         </p>
                         {[
                           "Score",
+                          "Who is batting?",
+                          "Teams",
                           "Top scorer",
                           "Last ball",
                           "Run rate",
@@ -1044,28 +1166,11 @@ function App() {
                             {q}
                           </button>
                         ))}
-                        <button
-                          disabled={busy}
-                          onClick={() => {
-                            if (!fan) return login();
-                            act(async () => {
-                              reply("");
-                              const r = await request(path + "summary");
-                              reply([r.summary, ...r.highlights].join(" | "));
-                            });
-                          }}
-                        >
-                          Innings recap
-                        </button>
                         {("SpeechRecognition" in window ||
                           "webkitSpeechRecognition" in window) && (
                           <button disabled={mic || busy} onClick={voice}>
                             {mic ? "Listening..." : "Use voice"}
                           </button>
-                        )}
-                        <p role="status">{answer}</p>
-                        {answer && (
-                          <ReadAloud text={answer} label="Read answer aloud" />
                         )}
                       </div>
                     )}
@@ -1100,11 +1205,12 @@ function App() {
                 )}
               </article>
               <aside>
-                <article className="card">
+                <article className="card picks">
                   <small>
                     Match {cycle} / Innings {innings}
                   </small>
                   <h2>Predict runs in over {over}</h2>
+                  <strong className="pick-status">{chosen ? "Submitted" : status==="Live"?"Open for picks":"Picks paused"}</strong>
                   {!fan && <p>Sign in, then pick a range for the upcoming over.</p>}
                   <p>
                     Match {s.cycle}, innings {s.innings} / {s.end
@@ -1177,7 +1283,8 @@ function App() {
                   )}
                 </article>
                 {card?.batting && (
-                  <article className="card">
+                  <article className="card fullcard">
+                    <h2>{card.team} / {card.runs}-{card.wickets}</h2>
                     {first?.batting && (
                       <button
                         aria-pressed={showFirst}
@@ -1189,11 +1296,15 @@ function App() {
                       </button>
                     )}
                     <Scorecard card={card} first={first} />
+                    {card.rosters?.[card.team] && <p>Yet to bat: {card.rosters[card.team]
+                      .filter(name=>!card.batting?.[name] && name!==card.onStrike && name!==card.nonStriker).join(", ") || "None"}</p>}
                   </article>
                 )}
-                <article className="card">
+                <article className="card ranks">
                   <h2>Leaderboard</h2>
                   <small>Match {s.cycle} / Top 50</small>
+                  {fan && <p>{leaders.some(row=>row.id===fan.user.id) ?
+                    "Your rank #" + (leaders.findIndex(row=>row.id===fan.user.id)+1) : "Your name appears when you reach the top 50."}</p>}
                   {leaders.some((r) => r.change) && (
                     <p>Changes since the previous update</p>
                   )}
@@ -1214,9 +1325,10 @@ function App() {
                     </div>
                   ))}
                 </article>
-                {results.length > 0 && (
-                  <article className="card">
+                {(section === "Results" || results.length > 0) && (
+                  <article className="card results">
                     <h2>Recent results</h2>
+                    {!results.length && <p>Waiting for completed matches. Reconnect to refresh.</p>}
                     {results.map((game) => (
                       <div key={game.cycle}>
                         <p>
@@ -1225,7 +1337,7 @@ function App() {
                             {game.margin && " by " + game.margin}
                           </strong>
                           <br />
-                          First innings {game.target - 1} / Chase {game.runs}/
+                          {game.fielding && <>{game.fielding} vs {game.team}<br/></>}First innings {game.target - 1} / Chase {game.runs}/
                           {game.wickets}
                         </p>
                         <ResultCards cycle={game.cycle} />

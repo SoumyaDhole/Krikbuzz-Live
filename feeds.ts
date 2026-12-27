@@ -41,6 +41,7 @@ export type Ball = {
   end: boolean;
   result?: string;
   team: string;
+  rosters?: Record<string, string[]>;
   target: number;
   runs: number;
   wickets: number;

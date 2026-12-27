@@ -268,6 +268,15 @@ def context(b):
     return f"{b['team']} move to {b['runs']}/{b['wickets']} after {b['overs']} overs"
 
 
+def validated_line(ball, response):
+    # Some hosted responses append an explanation. Only the exact factual
+    # clause can survive. Discard all prose outside the verified span.
+    for option in [*commentary_options(ball), EVENTS[str(ball["event"])]]:
+        if re.search(r"(?<!\w)" + re.escape(option) + r"(?!\w)", response, re.I):
+            return option + ". " + context(ball) + "."
+    raise ValueError("Unverified delivery")
+
+
 async def comment(pool, notify):
     while True:
         await asyncio.sleep(0.15)
@@ -284,13 +293,13 @@ async def comment(pool, notify):
             try:
                 phrase = await generate(
                     "ball",
-                    f"Cricket: {fact}. Copy one commentary exactly. "
-                    + " OR ".join(options),
-                    24,
+                    "Cricket. Repeat exactly: " + (
+                        options[b["seq"] % 2] if row["attempts"] < 2 else fact
+                    ),
+                    16,
                 )
-                valid = {v.lower(): v for v in options}
-                phrase = valid[phrase.lower().strip(" .!")] + ". " + context(b) + "."
-            except (HTTPException, ValueError, KeyError):
+                phrase = validated_line(b, phrase)
+            except (HTTPException, ValueError):
                 await db.execute(
                     "update balls set attempts=attempts+1,retry=now()+least(900,power(2,least(attempts,10)))*interval '1 second' where match=$1 and seq=$2",
                     row["match"],

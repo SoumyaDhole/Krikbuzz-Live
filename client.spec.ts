@@ -534,3 +534,28 @@ test("chase compares only finished overs and resets the new bowler", async ({ pa
   await page.getByText("First innings scorecard").click();
   await expect(page.locator(".overs li > small")).toHaveCount(0);
 });
+
+
+test("league table, real fixtures and match navigation at phone widths", async ({ page }) => {
+  await page.goto(url);
+  await expect(page.locator(".online")).toBeVisible({timeout:15000});
+  const dock = page.locator(".dock");
+  for (const width of [320,360,390,430,768,1280]) {
+    await page.setViewportSize({width,height:820});
+    for (const [button,panel] of Object.entries({
+      Scorecard:".fullcard",Predict:".picks",Ranks:".ranks", Results:".results",
+      Chat:".chat",Recap:".ask",League:"#league",Live:".hero",
+    })) {
+      await dock.getByRole("button",{name:button,exact:true}).click();
+      await expect(page.locator(panel)).toBeVisible();
+      if(button==="League") {
+        await expect(page.locator(".fixture")).toHaveCount(15);
+        await page.getByRole("button",{name:"Table",exact:true}).click();
+        await expect(page.locator("#league tbody tr")).toHaveCount(6);
+        await page.getByRole("button",{name:"Squads"}).click();
+        await expect(page.locator(".squad")).toHaveCount(6);
+      }
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    }
+  }
+});
