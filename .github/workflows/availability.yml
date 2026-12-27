@@ -1,0 +1,25 @@
+name: Public match availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * 12,1 *"
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      LIVE_URL: https://krikbuzz.13-233-154-255.sslip.io
+    steps:
+      - id: window
+        run: |
+          if [[ "${{ github.event_name }}" == workflow_dispatch || $(date -u +%F) < 2027-02-01 ]]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.window.outputs.active == 'true'
+        with:
+          persist-credentials: false
+      - if: steps.window.outputs.active == 'true'
+        run: python3 public_check.py

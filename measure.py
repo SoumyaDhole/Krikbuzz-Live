@@ -4,6 +4,36 @@ from ai import EVENTS
 from score import points
 
 
+def check_innings(events):
+    """Recount extras and dismissals without calling the simulator."""
+    wides = no_balls = runs = legal = protected = 0
+    free_hit = False
+    falls = []
+    checked = 0
+    for ball in events:
+        event = ball["event"]
+        wides += event == "wd"
+        no_balls += event == "nb"
+        legal += event not in ("wd", "nb")
+        runs += ball["bat"] + int(event in ("wd", "nb"))
+        if event == "W":
+            falls.append(dict(player=ball["player"], runs=runs, overs=f"{legal // 6}.{legal % 6}"))
+        if "falls" in ball:
+            seq = ball["seq"]
+            if free_hit:
+                assert event != "W", seq
+                protected += 1
+            assert (ball["wides"], ball["noBalls"]) == (wides, no_balls), seq
+            assert ball["runs"] == runs and ball["falls"] == falls, seq
+            assert len(falls) == ball["wickets"], seq
+            checked += 1
+        if event != "wd":
+            free_hit = event == "nb"
+        if "falls" in ball:
+            assert ball["freeHit"] == (free_hit and not ball["end"]), seq
+    return checked, protected
+
+
 async def run():
     db = await asyncpg.connect(database="krikbuzz")
     size = await db.fetchval("select pg_total_relation_size('balls')")
@@ -26,9 +56,11 @@ async def run():
     settled = {}
     cards = 0
     aggregated = {}
+    innings = {}
     for n, row in enumerate(items, 1):
         b = json.loads(row["data"])
         assert b["seq"] == since + n
+        innings.setdefault((b["cycle"], b["innings"]), []).append(b)
         totals_for_player = aggregated.setdefault((b["cycle"], b["innings"]), {})
         player_stats = totals_for_player.setdefault(
             b["player"], dict(runs=0, balls=0, out=False, fours=0, sixes=0)
@@ -64,6 +96,8 @@ async def run():
         totals[key] = totals.get(key, 0) + b["added"]
         if b["complete"]:
             settled[key] = totals[key]
+    checks = [check_innings(events) for events in innings.values()]
+    print("detailed cards", sum(n for n, _ in checks), "free hits", sum(h for _, h in checks))
     print("batting cards independently verified", cards)
     count = 0
     for row in await db.fetch(
@@ -94,7 +128,7 @@ async def run():
     print(
         "intervals above 3s including maintenance",
         [
-            (i + 2, (b - a).total_seconds())
+            (since + i + 2, (b - a).total_seconds())
             for i, (a, b) in enumerate(zip(times, times[1:]))
             if (b - a).total_seconds() > 3
         ][:10],
@@ -103,6 +137,12 @@ async def run():
         """select kind,ok,count(*),sum(input) as prompt,sum(output) as completion,avg(ms)::int as latency,round(sum(coalesce(neurons,input*.001542+output*.010158))::numeric,3) estimated,round(sum(neurons)::numeric,3) metered,count(neurons) samples from usage_log group by kind,ok"""
     ):
         print(dict(row))
+    daily = await db.fetchrow(
+        """select day, round(total::numeric,3) as charged,
+        round(interactive::numeric,3) as interactive
+        from ai_daily where day=(now() at time zone 'UTC')::date"""
+    )
+    print("app ledger UTC", dict(daily) if daily else "no reservations today")
     await db.close()
 
 

@@ -55,6 +55,20 @@ def test_free_hit_carries_across_illegal_balls_and_resets():
     assert not delivery(start(target=1), "nb")["freeHit"]
 
 
+def test_card_audit_handles_legacy_prefix_and_detects_corruption():
+    import pytest
+    from measure import check_innings
+
+    old = delivery(start(), "nb")
+    wide = delivery(old, "wd")
+    legal = delivery(wide, 1)
+    del old["falls"]
+    assert check_innings([old, wide, legal]) == (2, 2)
+    for change in (dict(event="W"), dict(freeHit=True), dict(wides=2), dict(runs=9)):
+        with pytest.raises(AssertionError):
+            check_innings([old, wide, dict(legal, **change)])
+
+
 def test_batting_card_and_chase():
     from score import rebuild_card
 
