@@ -94,6 +94,29 @@ def test_live_draw_uses_system_randomness_and_replay_only_uses_events(monkeypatc
     assert score.restore_innings(s, history) == s
 
 
+def test_season_replay_and_rotation():
+    import score
+    last = dict(cycle=410, seq=30000, result="Tie", team=score.TEAMS[0], fielding=score.TEAMS[1])
+    pairs = set()
+    for cycle in range(411, 427):
+        first = delivery(last, 1)
+        assert first["cycle"] == cycle and first["seq"] == last["seq"] + 1
+        assert first["player"] in first["rosters"][first["team"]]
+        if cycle == 426:
+            assert first["season"]["first"] == cycle
+            break
+        pairs.add(frozenset([first["team"], first["fielding"]]))
+        end = first
+        for _ in range(29):
+            end = delivery(end, 0)
+        last = delivery(end, 4)
+        assert last["result"] == first["fielding"] + " win"
+        assert last["bowler"] in first["rosters"][first["team"]]
+        assert last["season"] == first["season"]
+        assert score.restore_innings(last, [4]) == last
+    assert len(pairs) == 15
+
+
 def test_points():
     assert [points("0-5", v) for v in (5, 6, 10, 11)] == [10, 3, 3, 0]
     assert [points("11+", v) for v in (5, 6, 10, 11)] == [0, 3, 3, 10]
@@ -264,4 +287,5 @@ def test_partnerships_include_wicket_ball_and_surviving_partner():
     assert chase["partnerships"] == [dict(pair=PLAYERS[1][:2], runs=1, balls=0)]
     won = delivery(start(target=1), "nb")
     assert won["end"] and won["partnerships"] == [dict(pair=PLAYERS[1][:2], runs=1, balls=0)]
-    assert delivery(won, 0)["partnerships"] == [dict(pair=[first, second], runs=0, balls=1)]
+    opening = delivery(won, 0)
+    assert opening["partnerships"] == [dict(pair=opening["rosters"][opening["team"]][:2], runs=0, balls=1)]

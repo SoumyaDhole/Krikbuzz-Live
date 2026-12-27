@@ -11,13 +11,35 @@ PLAYERS = [
 ]
 OVERS = 5
 
+CLUBS = {
+    TEAMS[0]: PLAYERS[0],
+    TEAMS[1]: PLAYERS[1],
+    "Kochi Comets": ["Ishan", "Farid", "Anil", "Neel", "Sooraj", "Aman"],
+    "Jaipur Lynx": ["Rehan", "Kunal", "Yash", "Om", "Tej", "Vikram"],
+    "Surat Sparks": ["Varun", "Sahil", "Adi", "Rahul", "Prem", "Dhruv"],
+    "Delhi Orbit": ["Mohit", "Tarun", "Ashwin", "Keshav", "Lalit", "Ayan"],
+}
+
+
+def schedule(cycle, previous):
+    clubs = list(CLUBS)
+    _rng.shuffle(clubs)
+    games = []
+    for _ in range(5):
+        games.extend([[clubs[i], clubs[-1-i]] for i in range(3)])
+        clubs = [clubs[0], clubs[-1], *clubs[1:-1]]
+    if set(games[0]) == {previous.get("team"), previous.get("fielding")}:
+        games[0], games[1] = games[1], games[0]
+    return dict(first=cycle, games=games, squads=CLUBS)
+
 
 def points(bucket, total):
     distance = abs(BUCKETS.index(bucket) - int(total > 5) - int(total > 10))
     return (10, 3, 0)[distance]
 
 
-def start(cycle=1, seq=0, target=None):
+def start(cycle=1, seq=0, target=None, season=None):
+    sides = season["games"][cycle - season["first"]] if season else TEAMS
     return dict(
         seq=seq,
         cycle=cycle,
@@ -42,7 +64,8 @@ def start(cycle=1, seq=0, target=None):
         started=False,
         striker=0,
         partner=1,
-        team=TEAMS[int(bool(target))],
+        team=sides[int(bool(target))],
+        **({"season": season} if season else {}),
     )
 
 
@@ -60,22 +83,34 @@ def upcoming(s):
 def draw(last):
     # W is always credited to the bowler. This simulation has no run-outs.
     protected = last.get("freeHit") and not last.get("end")
+    # Each batter has a stable attacking, balanced or defensive profile.
+    season = last.get("season")
+    boost = 0
+    if season and not last.get("end"):
+        boost = sum(map(ord, last["onStrike"])) % 5 - 2
     return _rng.choices(
         [0, 1, 2, 3, 4, 6, "W", "wd", "nb"],
-        [30, 34, 12, 2, 11, 5, 0 if protected else 5, 3, 2],
+        [30 - boost, 34, 12, 2, 11 + boost, 5, 0 if protected else 5, 3, 2],
     )[0]
 
 
 def delivery(last, event):
     if last.get("result"):
-        s = start(last["cycle"] + 1, last["seq"])
+        cycle = last["cycle"] + 1
+        season = last.get("season")
+        if not season or cycle >= season["first"] + len(season["games"]):
+            season = schedule(cycle, last)
+        s = start(cycle, last["seq"], season=season)
     elif last.get("end"):
-        s = start(last["cycle"], last["seq"], last["runs"] + 1)
+        s = start(last["cycle"], last["seq"], last["runs"] + 1, last.get("season"))
     else:
         s = last.copy()
-    batting = PLAYERS[s["innings"] - 1]
+    season = s.get("season")
+    sides = season["games"][s["cycle"] - season["first"]] if season else TEAMS
+    squads = [season["squads"][name] for name in sides] if season else PLAYERS
+    batting = squads[s["innings"] - 1]
     # Each of the five overs has a distinct bowler from the fielding six.
-    fielding = PLAYERS[2 - s["innings"]]
+    fielding = squads[2 - s["innings"]]
     a, b = s["striker"], s["partner"]
     stand_index = s["wickets"]
     extra = int(event in ("wd", "nb"))
@@ -93,7 +128,7 @@ def delivery(last, event):
         extra=extra,
         bat=bat,
         added=total,
-        player=PLAYERS[s["innings"] - 1][a],
+        player=batting[a],
         runs=s["runs"] + total,
         wickets=s["wickets"] + wicket,
         overRuns=s["overRuns"] + total,
@@ -133,7 +168,9 @@ def delivery(last, event):
     s["partnerships"] = [*s["partnerships"][:stand_index], stand]
     s["standRuns"] = 0 if wicket else stand["runs"]
     s["standBalls"] = 0 if wicket else stand["balls"]
-    s.update(bowler=bowler, fielding=TEAMS[2 - s["innings"]])
+    if season:
+        s["rosters"] = {side: season["squads"][side] for side in sides}
+    s.update(bowler=bowler, fielding=sides[2 - s["innings"]])
     if wicket:
         a = s["wickets"] + 1
     if bat % 2:
@@ -152,7 +189,7 @@ def delivery(last, event):
         s.update(onStrike=None, nonStriker=None, nextBowler=None, freeHit=False)
     if s["end"] and s["target"]:
         diff = s["runs"] - s["target"] + 1
-        s["result"] = "Tie" if not diff else TEAMS[int(diff > 0)] + " win"
+        s["result"] = "Tie" if not diff else sides[int(diff > 0)] + " win"
         if diff > 0:
             remaining = 5 - s["wickets"]
             s["margin"] = f"{remaining} wicket" + ("s" if remaining != 1 else "")
@@ -197,7 +234,9 @@ def rebuild_card(events):
 
 def restore_innings(old, events):
     """Populate a legacy snapshot from the ordered events for that innings."""
-    rebuilt = start(old["cycle"], old["seq"] - len(events), old["target"])
+    rebuilt = start(old["cycle"], old["seq"] - len(events), old["target"], old.get("season"))
+    if old.get("rosters") and not old.get("season"):
+        rebuilt["season"] = dict(first=old["cycle"], games=[[old["team"], old["fielding"]][::1 if old["innings"] == 1 else -1]], squads=old["rosters"])
     for event in events:
         rebuilt = delivery(rebuilt, event)
     if any(
@@ -205,4 +244,6 @@ def restore_innings(old, events):
         for k in ("seq", "legal", "runs", "wickets", "striker", "partner")
     ):
         raise ValueError("Innings replay disagrees with stored score")
+    if "season" not in old:
+        rebuilt.pop("season", None)
     return rebuilt

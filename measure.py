@@ -112,7 +112,9 @@ async def run():
             player, phrase = row["line"].split(" • ")
             assert player == b["player"]
             expected = EVENTS[str(b["event"])].lower()
-            assert phrase.lower().strip(" .!") in [expected, expected + " added"]
+            if phrase.lower().strip(" .!") not in [expected, expected + " added"]:
+                from ai import commentary_options, context
+                assert phrase in [action + ". " + context(b) + "." for action in commentary_options(b)]
         key = (b["cycle"], b["innings"], b["over"])
         totals[key] = totals.get(key, 0) + b["added"]
         if b["complete"]:

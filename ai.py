@@ -112,6 +112,12 @@ def bowling_answer(name, figures):
 def scorecard_answer(question, state):
     """Exact scorecard lookups use the committed snapshot without inference."""
     q = question.casefold().strip(" ?!.")
+    if q in ("who is batting", "who is on strike", "batting pair", "who's batting"):
+        if not state.get("onStrike"):
+            return "Innings complete. Check the final batting card."
+        return f"{state['team']}: {state['onStrike']} on strike with {state['nonStriker']} at the other end."
+    if q in ("who is playing", "which teams are playing", "teams"):
+        return f"Match {state['cycle']}: {state['team']} batting against {state['fielding']}."
     active = state.get("nextBowler")
     if q in ("current bowler", "who is bowling", "bowler economy", "current bowler economy"):
         if not active:
@@ -189,7 +195,7 @@ async def ask(question, s, balls):
             "current score",
             "what is the score",
             "what is the current score",
-            "score now",
+            "score now", "what's the score", "whats the score", "what is the score now", "how many runs",
         ],
         "leader": ["top scorer", "who is the top scorer", "who scored the most runs"],
         "last": [
@@ -235,6 +241,33 @@ async def ask(question, s, balls):
     }[intent]
 
 
+def commentary_options(b):
+    fact = EVENTS[str(b["event"])]
+    player = b["player"]
+    bowler = b.get("bowler", "The bowler")
+    action = {
+        "W": f"{bowler} dismisses {player}",
+        "wd": f"{bowler} sends down a wide",
+        "nb": f"A no-ball from {bowler}",
+        "0": f"{bowler} keeps {player} scoreless",
+        "4": f"{player} finds the boundary for four",
+        "6": f"Six for {player} off {bowler}",
+    }.get(str(b["event"]), f"{player} adds {fact.lower()}")
+    return [action, f"{bowler} to {player}: {fact.lower()}"]
+
+
+def context(b):
+    if b.get("result"):
+        return b["result"] + (" by " + b["margin"] if b.get("margin") else "")
+    if b.get("end"):
+        return f"{b['team']} set a target of {b['runs'] + 1}"
+    if b.get("freeHit"):
+        return "Free hit coming up"
+    if b.get("target"):
+        return f"{b['team']} need {b['target'] - b['runs']} from {6 * OVERS - b['legal']} balls"
+    return f"{b['team']} move to {b['runs']}/{b['wickets']} after {b['overs']} overs"
+
+
 async def comment(pool, notify):
     while True:
         await asyncio.sleep(0.15)
@@ -246,26 +279,18 @@ async def comment(pool, notify):
                 continue
             b = row["data"]
             fact = EVENTS[str(b["event"])]
+            options = commentary_options(b)
 
             try:
                 phrase = await generate(
                     "ball",
-                    "Cricket: "
-                    + fact
-                    + '. Respond with one short line, either "'
-                    + fact
-                    + '!" or "'
-                    + fact
-                    + ' added!". Use only one option.',
-                    10,
+                    f"Cricket: {fact}. Copy one commentary exactly. "
+                    + " OR ".join(options),
+                    24,
                 )
-                if phrase.lower().strip(" .!") not in (
-                    fact.lower(),
-                    fact.lower() + " added",
-                ):
-                    raise ValueError()
-
-            except (HTTPException, ValueError):
+                valid = {v.lower(): v for v in options}
+                phrase = valid[phrase.lower().strip(" .!")] + ". " + context(b) + "."
+            except (HTTPException, ValueError, KeyError):
                 await db.execute(
                     "update balls set attempts=attempts+1,retry=now()+least(900,power(2,least(attempts,10)))*interval '1 second' where match=$1 and seq=$2",
                     row["match"],

@@ -144,7 +144,7 @@ async def test_failed_commentary_does_not_block_replay(demo, monkeypatch):
         assert await server.pool.fetchval("select count(line) from balls") == 0
 
         async def recovered(*args):
-            return server.ai.EVENTS[str(original["event"])] + "!"
+            return server.ai.commentary_options(original)[0] + "!"
 
         monkeypatch.setattr(server.ai, "generate", recovered)
         await server.pool.execute("update balls set retry=now() where seq=1")

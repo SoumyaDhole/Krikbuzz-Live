@@ -85,7 +85,7 @@ async def tick(force=False):
             "insert into balls(match,seq,cycle,data) values('demo',$1,$2,$3)",
             s["seq"],
             s["cycle"],
-            s,
+            {k:v for k,v in s.items() if k != "season"},
         )
         await db.execute(
             "update matches set state=$1,due=clock_timestamp()+interval '2.75 seconds' where id='demo'",
@@ -428,6 +428,31 @@ async def my_picks(response: Response, user=Depends(fan)):
     return [dict(row) for row in rows]
 
 
+@app.get(prefix + "/league", dependencies=[Depends(match)])
+async def league():
+    state = await current()
+    return dict(season=state.get("season"), table=await league_table(state))
+
+
+async def league_table(state):
+    season = state.get("season")
+    if not season:
+        return []
+    table = {name: dict(name=name, played=0, points=0, wins=0) for name in season["squads"]}
+    rows = await pool.fetch(
+        """select data->>'team',data->>'fielding',data->>'result' from balls
+        where match='demo' and cycle between $1 and $2 and seq<=$3 and data ? 'result'""",
+        season["first"], state["cycle"], state["seq"],
+    )
+    for a, b, result in rows:
+        for name in (a, b):
+            win = result == name + " win"
+            table[name]["played"] += 1
+            table[name]["wins"] += int(win)
+            table[name]["points"] += 2 if win else int(result == "Tie")
+    return sorted(table.values(), key=lambda r: (-r["points"], -r["wins"], r["name"]))
+
+
 @app.get(prefix + "/results", dependencies=[Depends(match)])
 async def results():
     state = await current()
@@ -441,7 +466,7 @@ async def results():
         last,
     )
     return [
-        {key: ball.get(key) for key in ("cycle", "target", "runs", "wickets", "result", "margin")}
+        {key: ball.get(key) for key in ("cycle", "target", "runs", "wickets", "result", "margin", "team", "fielding")}
         for (ball,) in rows if ball.get("result")
     ]
 
