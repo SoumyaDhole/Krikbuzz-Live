@@ -32,11 +32,13 @@ async def run():
                 for row in entries:
                     b = json.loads(row["data"])
                     totals[b["player"]] = totals.get(b["player"], 0) + b["bat"]
-                leader = max(totals, key=totals.get)
+                runs = max(totals.values())
+                names = [player for player in totals if totals[player] == runs]
+                label = "leader" if len(names) == 1 else "joint leaders"
                 valid.add(
                     {
                         "score": f"{s['team']} {s['runs']}/{s['wickets']} in {s['overs']} overs.",
-                        "top scorer": f"Cycle {s['cycle']} leader: {leader} with {totals[leader]} runs.",
+                        "top scorer": f"Cycle {s['cycle']} {label}: {', '.join(names)} with {runs} runs.",
                         "last ball": f"{s['player']}: {EVENTS[str(s['event'])]}.",
                         "run rate": f"Run rate: {s['rate']}.",
                         "wickets": f"{s['wickets']} wickets down.",

@@ -1,6 +1,29 @@
 from score import start, delivery, upcoming, points
 
 
+def test_public_probe_checks_delivery_history_and_allows_pending_lines():
+    import pytest
+    from public_check import check_snapshot
+
+    s = start()
+    feed = []
+    for event in ["wd", "nb", 6, 0, 1, 2, 0, "W", 0, 1, 0]:
+        s = delivery(s, event)
+        feed.append(dict(s, line=None))
+    match = {"seq": s["seq"], "feed": feed}
+    with pytest.raises(RuntimeError, match="pending at #1"):
+        check_snapshot(match)
+    feed[0]["line"] = "Stored"
+    check_snapshot(match)
+    feed[4]["seq"] += 1
+    with pytest.raises(RuntimeError, match="gap at #5"):
+        check_snapshot(match)
+    feed[4]["seq"] -= 1
+    feed[-1]["runs"] += 1
+    with pytest.raises(RuntimeError, match="disagree at #11"):
+        check_snapshot(match)
+
+
 def test_rules():
     s = start()
     for event in ["wd", "nb"]:
