@@ -74,3 +74,12 @@ export function commentaryText(ball: Ball, newest: Ball) {
     lag > 12000 ? "AI commentary delayed" : "AI commentary pending";
   return ball.player + " / " + status;
 }
+
+// A moderated message can arrive via HTTP, WebSocket and reconnect history.
+export function mergeChat<T extends { id: number }>(old: T[], incoming: T[]) {
+  const byId = new Map(old.map((message) => [message.id, message]));
+  for (const message of incoming) byId.set(message.id, message);
+  return Array.from(byId.values())
+    .sort((a, b) => a.id - b.id)
+    .slice(-40);
+}

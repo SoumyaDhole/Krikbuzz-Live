@@ -34,12 +34,42 @@ for (const width of [380, 1280]) {
     });
     await expect(second.getByText("Recent results")).toBeVisible();
     await second.close();
+    const guest = await context.browser()!.newContext();
+    const other = await guest.newPage();
+    await other.goto(url);
+    await other.getByText("Sign in", { exact: true }).click();
+    await other.getByLabel("Display name").fill("Other Fan");
+    await other
+      .getByLabel("Email")
+      .fill(crypto.randomUUID() + "@example.invalid");
+    await other.getByLabel("Password").fill(crypto.randomUUID());
+    await other.getByRole("button", { name: "Create account" }).press("Enter");
+    await expect(other.locator("dialog")).not.toBeVisible();
+    await expect(other.getByText(/Locked in|Pick 0-5/)).toHaveCount(0);
+    await other.getByText("Fan chat", { exact: true }).click();
     await page.getByText("Fan chat", { exact: true }).click();
-    const text = "Great game " + width;
+    const text = "Great game " + width + " " + Date.now().toString().slice(-5);
     await page.getByLabel("Fan chat").fill(text);
     await page.getByLabel("Fan chat").press("Enter");
     await expect(page.locator(".chat")).toContainText(text, { timeout: 12000 });
+    await expect(page.getByText("Message posted")).toBeVisible();
+    await expect(other.locator(".chat")).toContainText(text, {
+      timeout: 12000,
+    });
+    await expect(page.locator(".chat p").filter({ hasText: text })).toHaveCount(
+      1,
+    );
     await expect(page.locator(".chat time").last()).toBeVisible();
+    const response = "Good contest " + width;
+    await other.getByLabel("Fan chat").fill(response);
+    await other.getByLabel("Fan chat").press("Enter");
+    await expect(page.locator(".chat")).toContainText("Other Fan", {
+      timeout: 12000,
+    });
+    await expect(page.locator(".chat")).toContainText(response, {
+      timeout: 12000,
+    });
+    await guest.close();
     await page.getByText("Ask AI", { exact: true }).click();
     const result = page.waitForResponse((r) => r.url().endsWith("/ask"));
     await page.getByText("Score", { exact: true }).click();

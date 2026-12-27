@@ -549,3 +549,13 @@ main > [role="alert"] {
   font-variant-numeric: tabular-nums;
   margin-right: 0.4rem;
 }
+
+.chat-status {
+  padding: 6px 16px 0;
+  font-size: 14px;
+}
+.rank[aria-current] {
+  background: #e4f7eb;
+  padding-inline: 8px;
+  color: #084935;
+}

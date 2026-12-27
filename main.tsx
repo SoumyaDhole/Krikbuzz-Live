@@ -1,6 +1,14 @@
 import { useState, useEffect, useRef, FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { commentaryText, receipt, chase, Ball, next, append } from "./feeds";
+import {
+  mergeChat,
+  commentaryText,
+  receipt,
+  chase,
+  Ball,
+  next,
+  append,
+} from "./feeds";
 import "./style.css";
 
 type Fan = { token: string; user: { name: string; id: number } };
@@ -156,6 +164,8 @@ function App() {
     Pick<Ball, "cycle" | "result" | "margin" | "target" | "runs" | "wickets">[]
   >([]);
   const dialog = useRef<HTMLDialogElement>(null);
+  const [sending, setSending] = useState(false);
+  const [posted, setPosted] = useState(false);
   const chat = useRef<HTMLDivElement>(null);
   const [firstCard, rememberFirst] = useState<Ball | null>(() =>
     JSON.parse(localStorage.firstCard || "null"),
@@ -204,6 +214,8 @@ function App() {
   }
   function logout() {
     sign(null);
+    reply("");
+    setPosted(false);
     sessionStorage.removeItem("fan");
     setPicks({});
   }
@@ -262,7 +274,7 @@ function App() {
             ),
           );
         }
-        setMessages(m.chat);
+        setMessages((old) => mergeChat(old, m.chat));
         setLeaders(await request(path + "leaderboard"));
         if (closed) return;
         ws = new WebSocket(
@@ -306,10 +318,7 @@ function App() {
             setFeed((old) =>
               old.map((b) => (b.seq === e.seq ? { ...b, line: e.line } : b)),
             );
-          else if (e.type === "chat")
-            setMessages((old) =>
-              old.some((m) => m.id === e.id) ? old : [...old.slice(-39), e],
-            );
+          else if (e.type === "chat") setMessages((old) => mergeChat(old, [e]));
           else if (e.type === "leaderboard" && e.cycle === m.cycle)
             setLeaders(e.leaders);
         };
@@ -332,17 +341,25 @@ function App() {
   useEffect(() => {
     if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
   }, [messages, tab]);
+  async function ask(question: string) {
+    reply("");
+    reply((await request(path + "ask", { question })).answer);
+  }
   function voice() {
     if (!fan) return login();
     const win = window as any;
     const Recognition = win.SpeechRecognition || win.webkitSpeechRecognition;
-    const recognition = new Recognition();
+    let recognition;
+    try {
+      recognition = new Recognition();
+    } catch {
+      warn("Voice unavailable. Type your question.");
+      return;
+    }
     recognition.lang = "en-IN";
     recognition.onresult = (event: any) => {
       const question = event.results[0][0].transcript;
-      act(async () =>
-        reply((await request(path + "ask", { question })).answer),
-      );
+      act(() => ask(question));
     };
     recognition.onerror = () => warn("Voice unavailable. Type your question.");
     recognition.onend = () => listening(false);
@@ -388,9 +405,17 @@ function App() {
     if (!fan) return login();
     act(async () => {
       if (tab === tabs[1]) {
-        await request(path + "chat", data);
-        form.reset();
-      } else reply((await request(path + "ask", data)).answer);
+        setPosted(false);
+        setSending(true);
+        try {
+          const approved = await request(path + "chat", data);
+          setMessages((old) => mergeChat(old, [approved]));
+          setPosted(true);
+          form.reset();
+        } finally {
+          setSending(false);
+        }
+      } else await ask(String(data.question));
     });
   }
   const [cycle, innings, over] = s ? next(s) : [0, 0, 0];
@@ -699,21 +724,18 @@ function App() {
                             key={q}
                             onClick={() => {
                               if (!fan) return login();
-                              act(async () =>
-                                reply(
-                                  (await request(path + "ask", { question: q }))
-                                    .answer,
-                                ),
-                              );
+                              act(() => ask(q));
                             }}
                           >
                             {q}
                           </button>
                         ))}
                         <button
+                          disabled={busy}
                           onClick={() => {
                             if (!fan) return login();
                             act(async () => {
+                              reply("");
                               const r = await request(path + "summary");
                               reply([r.summary, ...r.highlights].join(" | "));
                             });
@@ -733,8 +755,19 @@ function App() {
                         )}
                       </div>
                     )}
+                    {tab === tabs[1] && (
+                      <p className="chat-status" role="status">
+                        {sending
+                          ? "Checking message before posting..."
+                          : posted
+                            ? "Message posted"
+                            : "AI moderation is active"}
+                      </p>
+                    )}
                     <form onSubmit={submit} key={tab}>
                       <input
+                        readOnly={sending && tab === tabs[1]}
+                        onChange={() => setPosted(false)}
                         name={tab === tabs[1] ? "text" : "question"}
                         required
                         aria-label={tab}
@@ -918,9 +951,14 @@ function App() {
                   <small>Match {s.cycle} / Top 50</small>
                   {!leaders.length && <p>Waiting for the first scored pick.</p>}
                   {leaders.map((r, i) => (
-                    <div className="rank" key={r.id}>
+                    <div
+                      className="rank"
+                      key={r.id}
+                      aria-current={r.id === fan?.user.id ? "true" : undefined}
+                    >
                       <small>{i + 1}</small>
                       {r.name}
+                      {r.id === fan?.user.id && " (you)"}
                       <strong>{r.points} pts</strong>
                     </div>
                   ))}

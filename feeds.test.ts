@@ -40,3 +40,12 @@ test("commentary delay uses match time and gives priority to a stored line", () 
     "A scored four",
   );
 });
+
+import { mergeChat } from "./feeds";
+
+test("chat keeps approved replies through a stale reconnect and duplicate echo", () => {
+  const log = Array.from({ length: 40 }, (_, i) => ({ id: i + 1 }));
+  const ack = { id: 41 };
+  const merged = mergeChat(mergeChat([ack], log), [ack]);
+  expect(merged).toEqual([...log.slice(1), ack]);
+});
