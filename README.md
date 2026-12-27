@@ -116,3 +116,9 @@ Commentary includes the match number on deliveries from the previous game. When 
 Read the current over strip for legal balls and the prediction panel for the upcoming match, innings and over. A wide or no-ball can leave a new over at zero legal balls while already closing entry. A correct range earns 10 points, a neighbouring range earns 3 and the remaining choice earns zero.
 
 Open Fan chat after reconnecting to refresh the last 40 approved messages. In Ask AI, sign in and choose Last match result. The answer gives the completed match number, both scores and the recorded result. Tied top scorers share the lead. The archive and historical answer require the matching preview server. [Release state](PROJECT_STATUS.md) and [test results](TEST_MATRIX.md).
+
+## Round 12 preview
+
+Open **Over by over** above the batting table for the runs and wickets in each over and the total after it. A partial row shows legal balls out of six. Archived innings recorded before this feature can lack the breakdown. In Ask AI, try Extras, Boundaries and, during a chase, Chase. Scorecard replies use committed figures. Sign in before choosing an upcoming range. Leaderboard movement compares the latest two top-50 updates for the same match. An unfinished over has no award.
+
+This build is on [round12-fair-play](https://github.com/SoumyaDhole/Krikbuzz-Live/tree/round12-fair-play). The [release report](REPORT.md) identifies the public version and the [verification record](TEST_MATRIX.md) describes the preview. The candidate needs the client and server together. It uses the existing database revision.
