@@ -1022,6 +1022,7 @@ function App() {
                           "Last ball",
                           "Run rate",
                           "Wickets",
+                          ...(s.nextBowler ? ["Current bowler"] : []),
                           "Extras",
                           "Boundaries",
                           ...(s.target ? ["Chase"] : []),

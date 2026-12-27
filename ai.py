@@ -17,7 +17,7 @@ EVENTS = {
 meter = None
 REFUSE = (
     "I can only verify stored match facts. Try Score, Top scorer, Last ball, "
-    "Run rate, Wickets, Extras, Boundaries, Chase, player stats or Last match result."
+    "Run rate, Wickets, Extras, Boundaries, Chase, Current bowler, player stats or Last match result."
 )
 
 
@@ -95,9 +95,31 @@ async def moderate(body):
         raise HTTPException(503, "Moderation uncertain. Retry.")
 
 
+def bowling_answer(name, figures):
+    balls = figures["balls"]
+    runs = figures["runs"]
+    overs = f"{balls // 6}.{balls % 6}"
+    wickets = figures["wickets"]
+    unit = "wicket" if wickets == 1 else "wickets"
+    run_unit = "run" if runs == 1 else "runs"
+    economy = f"{6 * runs / balls:.2f}" if balls else "pending"
+    return (
+        f"{name} took {wickets} {unit} for {runs} {run_unit} "
+        f"in {overs} overs. Economy: {economy}."
+    )
+
+
 def scorecard_answer(question, state):
     """Exact scorecard lookups use the committed snapshot without inference."""
     q = question.casefold().strip(" ?!.")
+    active = state.get("nextBowler")
+    if q in ("current bowler", "who is bowling", "bowler economy", "current bowler economy"):
+        if not active:
+            return "There is no active bowler between innings or matches."
+        figures = state.get("bowling", {}).get(active)
+        if figures is None:
+            return f"{active} is due to bowl. Economy: pending."
+        return bowling_answer(active, figures)
     if q in ("best partnership", "highest partnership", "biggest partnership"):
         stands = state.get("partnerships")
         if stands:
@@ -155,10 +177,7 @@ def scorecard_answer(question, state):
             f"{name.casefold()} stats",
             f"how many wickets has {name.casefold()} taken",
         ):
-            return (
-                f"{name} took {t['wickets']} wickets for {t['runs']} runs "
-                f"in {t['balls'] // 6}.{t['balls'] % 6} overs."
-            )
+            return bowling_answer(name, t)
     return None
 
 
