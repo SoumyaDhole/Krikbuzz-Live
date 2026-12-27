@@ -23,3 +23,11 @@ Allow 20 minutes. Only describe work you can explain and verify. Read the bluepr
 - How would you detect a clock error? Explain the negative raw client reading and HTTP timing envelope in load_test.py. The measured interval includes time between the pre-insert stamp and the PostgreSQL commit.
 - Where might browser push fail? Open the refresh-safe account flow, then the alert toggle. Inspect the manifest and active service worker. Explain provider enrollment versus the tab fallback. Only show actual alerts on a compatible device opted in by the participant. The synthetic test validates a worker call.
 - What was the recap bug? Inspect the GET /summary bearer header, then explain why role and token checks are server-side. State that the browser automation caught the missing header, and demonstrate the returned three delivery references.
+
+## Round 1 live demonstration
+
+1. Open the match without signing in. Point out simulation, score, overs and both teams. Follow a single into the rotating strike. Compare a wide against the next legal ball. Show that bowler and batter totals treat extras differently.
+2. During the chase read the target, runs needed and balls left. Open the first innings card and return to the chase. Explain the per-cycle lookup and the fixed sequence bound. Explain why a stored player card needs more than 30 recent events.
+3. Pick the next over with a fan session. Follow the pick into the recent results and explain a partial chase. Show one committed delivery, commentary with the same sequence and the separate approval of fan chat.
+4. In Ask, try Partnership and a player stats chip. Compare the direct stored answer with Score, where a hosted model selects an allowed intent. Try an unsupported question. Only press read aloud if you want sound.
+5. Describe the idle disconnect fault. A quiet socket had no outgoing send to reveal a disconnect. Show the receive watcher in server.py and the test with no deliveries. Explain the public 395.7 ms maximum, clock bounds, the 3.089 s maintenance exception, the single-host limit and your own review of the AI-authored code.

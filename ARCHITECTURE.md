@@ -26,3 +26,11 @@ Each worker claims a pending delivery with FOR UPDATE SKIP LOCKED. Generated tex
 ## Scaling
 
 Two processes share one machine, database, Redis and network. With 100,000 fans the first bottlenecks would be per-socket database polling, TLS connections, egress and per-client JSON serialization. A larger design would cache each committed block once per node, shard fan-out by game, keep edge connection cursors, use a durable event stream and read replicas for paged catch-up, partition delivery history and separately budget interactive AI. Test across regions before claiming that capacity.
+
+## Live scorecards and interrupted connections
+
+The scoring transaction stores a new batting and bowling snapshot alongside each event. In this six-player simulation a different member of the fielding team bowls each over. Wides and no-balls are single extras charged to that bowler. They leave the legal ball count unchanged. The partnership includes extras and resets on dismissal. Bowling economy uses runs times six divided by legal balls. The scorecard displays a dash before the first legal delivery. The next striker and bowler describe the next delivery. The event identifies the batter and bowler who just played. A successful chase leaves five minus the wickets lost, and a defence wins by target minus one minus the chase total.
+
+The first upgraded tick replays any legacy innings under the match lock, checks score, strike and sequence, then appends a single new event. GET /api/matches adds firstCard during the chase. It reads the latest first-innings record in that cycle through the match cursor, so a reload can recover the card after it leaves the 30-delivery feed. The existing ledger rows stay intact. The first legacy innings can show fewer columns until the next full game. PostgreSQL settles picks using the same three award values the UI reads on the completed delivery.
+
+An independent receive task observes WebSocket disconnects and wakes the sender, including during a scoring pause. The sender retains sole ownership of the replay cursor. The application cancels the watcher and removes the queue on exit. No inference is required to display the cards, calculate receipts or serve an exact scorecard question. AI routes for the general live questions and ranked recap retain their existing provider calls and validation.

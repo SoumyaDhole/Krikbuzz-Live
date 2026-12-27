@@ -2,7 +2,7 @@
 
 [Live match](https://krikbuzz.13-233-154-255.sslip.io/) · [Public GitHub](https://github.com/SoumyaDhole/Krikbuzz-Live) · [Evidence](TEST_MATRIX.md) · [Rehearsal](WALKTHROUGH.md)
 
-Deployed application commit [ee041192](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/ee041192f28e87825844b72ea217248ee04baaf4). The public links point to the same deployment used for the network checks. The participant owns review, the personal walkthrough and competition submission.
+Earlier deployed application commit [ee041192](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/ee041192f28e87825844b72ea217248ee04baaf4). The current release is listed in the handover below. The participant owns review, the personal walkthrough and competition submission.
 
 ## Through 31 January 2027
 
@@ -30,8 +30,18 @@ An independent Windows client used public WSS and HTTPS clock bounds for 50 simu
 
 Check the API health and score timestamp, systemctl status krik, journalctl -u krik, PostgreSQL free space and commentary coverage via measure.py. If an application update is needed, copy reviewed Python files and built dist to the dedicated live directory. Activate the project virtual environment, apply alembic upgrade head, install dist to the nginx root and restart krik. Compare /balls?since= with the previous sequence. Keep environment files, database access and SSH material on the host or authorized administrator machine. The private JWT signing key stays outside the repo.
 
-## Three-line entry draft
+## Release and handover / 27 December 2026 IST
 
-Krikbuzz Live simulates nonstop five-over cricket with replay, next-over predictions and moderated chat.<br>
-Granite generates checked commentary and ranks highlights. Ask the match reads stored statistics.<br>
-The public WSS test measured 50 simultaneous clients and verified reconnects across two workers.
+**The active release is 3b6e542.** The short draft below describes features demonstrated on the public URL.
+
+> Follow a continuous simulated five-over match with two innings cards and replay after connection loss.<br>
+> Predict the next over, join moderated chat and ask for a grounded score or player figures.<br>
+> Hosted AI generates delivery lines and ranks three highlights. The public test exercised 50 simultaneous fans.
+
+[Application 3b6e542](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/3b6e5427033a7cb2eeb52cff6cb293ded37a3576) reached [the public match](https://krikbuzz.13-233-154-255.sslip.io/) after CI and 23 isolated PostgreSQL tests on EC2. The repository and public health check were accessible. The post-release 50-client network sample had 395.70 ms maximum upper delay. The maintenance interval was 3.088581 seconds. [Round evidence](TEST_MATRIX.md) distinguishes local, hosted and earlier tests.
+
+One five-over simulation runs under demo. Both innings cards, chase requirements, winning margins, recent picks, player stats, optional spoken text and idle socket cleanup shipped. The league remains deferred because a season-aware change would affect cycle-scoped scoring, leaderboard resets and replay. Ask supports a constrained set of English questions. Summary text comes from a stored score and the model orders the three plays. The service reports pending or delayed commentary when no generated line has arrived.
+
+At sequence 9502 the 102 post-switch deliveries had zero missing lines. PostgreSQL showed eight successful Ask, eight successful moderation, one successful summary and 102 successful commentary inferences during that release window. The UTC ledger for 27 December showed 719.058 total neurons, 3.130 interactive. A three-hour sample of 3866 metered delivery calls projected about 4073 neurons per day at 2.75 seconds. The local ceilings are 8800 total and 2800 interactive. The running model configuration matched the supplied identifier. At 9536 zero lines were missing. All 102 lines in the 9401 to 9502 interval matched their own batter and event. [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) lists 10000 free neurons per UTC day across the account. Retry traffic, shared workload and user traffic can change usage. Scorecard lookups and speech add no hosted model calls. AWS balance and expiry remain unverified. Use the owner's latest estimate of $121.21 for planning. The volume had 26 GiB free. The first 27 new deliveries averaged 1127.8 stored JSON bytes before other columns and indexes. Projected 36-day event JSON is about 1.19 GiB at that rate. Continuous service depends on VM credits, the same IPv4 and provider availability. The health timer runs once a minute, the application and renewal timer are enabled and TLS expires 26 March 2027.
+
+The participant brief and [public event rules](https://acciojob.com/aiopen/rules) differ on the deadline. The public page listed 26 December at 11:59 PM. Check the signed-in participant dashboard immediately for the applicable deadline, submission status and walkthrough clock. The participant reviews and submits personally. No entry was submitted by the assistant.

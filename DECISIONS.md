@@ -18,3 +18,7 @@ In-page notifications supplement service-worker push when the browser cannot reg
 ## Budget transactions
 
 Workers share a transaction-scoped advisory lock while checking and reserving provider capacity. Each attempt has an identity in usage_log. A charged column selects reported neurons or the fallback input/output estimate. Alembic revision ai_daily backfills daily totals in UTC and installs the transaction trigger. Every ledger insert and successful settlement adjusts the same UTC row. The API reads the daily key instead of re-summing historical requests. A timeout leaves the failed reservation intact. To audit the ledger, compare ai_daily.total with sum(charged) and ai_daily.interactive with sum(charged) filtered on non-ball rows for each UTC day. The ledger is append/settle only. Any future retention migration must preserve those totals.
+
+## Round 1 scoring scope
+
+Each fielding side now uses five distinct bowlers in roster order for five overs. Simulated wickets are credited to the bowler. The strike rate card uses legal balls under the existing simplified extras model. The live cards and the previous innings fit a single match timeline. A tournament requires durable scheduling and per-team result and prediction identities across cycles. Defer that migration until a separate upgrade and rollback rehearsal can preserve demo history and leaderboard settlement.

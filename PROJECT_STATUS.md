@@ -27,3 +27,13 @@ Deployed release c825abad0e676358dc5ae5d1bdd2946de3f98ea6. Service, health timer
 - Observed all 1,075 stored deliveries had valid commentary, 447 batting records and 17 settled picks matched independent delivery aggregation. Latest deployment incurred a 3.191 s maintenance interval. Public health returned ok. User profile authentication is still expired on AWS. Monitoring and service recovery remain active.
 
 Deployed application revision ee041192f28e87825844b72ea217248ee04baaf4. See migrations/versions/ai_daily.py, DECISIONS.md and TEST_MATRIX.md for the daily counter and reconciliation evidence.
+
+## Round 1 / 27 December 2026 IST
+
+Deployed [application 3b6e542](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/3b6e5427033a7cb2eeb52cff6cb293ded37a3576). Verified GitHub checks and public health. Host file comparison matched the staged build. The release directory under the project operator home is release-3b6e542 with private pre-release database and code backups. No schema change. Roll back assets and Python together, preserving committed delivery history. The old service does not update bowling fields. Reconstruct the active innings from events before upgrading again after an old-code rollback.
+
+Read [TEST_MATRIX.md](TEST_MATRIX.md) for the local and public runs. PostgreSQL tests passed twice, the two-worker deployment resumed at 9401, 50-client check passed and all five public browser cases passed. One rollout interval exceeded three seconds. A disposable test database was removed. Billing runway, physical push and microphone validation remain open. Preserve the stable match ID and sequence when considering season support. No submission. Check the portal deadline before further release work.
+
+Final round sample at sequence 9502. All 102 post-switch deliveries had lines, maximum consecutive interval after the first upgraded delivery was 2.8153 seconds and the service showed zero logged application errors during that window. AI ledger 719.058 total and 3.130 interactive UTC. The local archive, host source and nginx entry page were compared before handover. Restore from the raw deliveries if a legacy upgrade ever disagrees with the committed innings. Run the audit in the service environment and confirm provider activity and AWS credit expiry before any new tournament migration.
+
+The operator profile passed a strict SSH host check and GitHub authentication. The AWS CLI returned NoCredentials. No AWS billing detail was accessible in this round. At 9536 all commentary was present and 102 post-release player and event correlations passed. The narrative report and checks live in a separate documentation revision. Application commit 3b6e542 is the deployment reference.
