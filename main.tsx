@@ -429,15 +429,35 @@ function App() {
   }
   useEffect(() => {
     let closed = false,
-      ws: WebSocket,
+      ws: WebSocket | undefined,
+      deliveryTimer: number,
+      stalled = false,
       retry: number,
       awardTimer: number,
       loading = false,
       cursor = 0,
       delay = 500;
+    function disconnect() {
+      clearTimeout(deliveryTimer);
+      clearTimeout(awardTimer);
+      if (!ws) return;
+      // A half-open transport may take minutes to finish closing.
+      ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+      ws.close();
+      ws = undefined;
+    }
+    function watchDelivery() {
+      clearTimeout(deliveryTimer);
+      deliveryTimer = window.setTimeout(() => {
+        stalled = true;
+        disconnect();
+        again();
+      }, 12000);
+    }
     const offline = () => {
       connect("Offline");
-      ws?.close();
+      disconnect();
+      again();
     };
     window.addEventListener("offline", offline);
     window.addEventListener("online", resume);
@@ -477,6 +497,7 @@ function App() {
             }
             if (high < m.seq) throw Error("Incomplete replay");
             cursor = high;
+            stalled = false;
           }
           setFeed((old) =>
             recovered.reduce(
@@ -489,21 +510,27 @@ function App() {
         ws = new WebSocket(
           "wss://" + location.host + "/ws?matchId=demo&since=" + cursor,
         );
+        watchDelivery();
         ws.onopen = () => {
-          delay = 500;
-          connect("Live");
+          if (!stalled) connect("Live");
         };
-        ws.onclose = () => {
-          clearTimeout(awardTimer);
+        ws.onclose = ws.onerror = () => {
+          disconnect();
           again();
         };
-        ws.onerror = () => ws.close();
         ws.onmessage = ({ data }) => {
           const e = JSON.parse(data);
           if (e.type === "ball" && e.seq > cursor) {
             if (e.seq !== cursor + 1) {
-              ws.close();
+              disconnect();
+              again();
               return;
+            }
+            watchDelivery();
+            delay = 500;
+            if (stalled) {
+              stalled = false;
+              connect("Live");
             }
             if (
               foreground.current &&
@@ -558,9 +585,8 @@ function App() {
       window.removeEventListener("offline", offline);
       window.removeEventListener("online", resume);
       closed = true;
-      clearTimeout(awardTimer);
+      disconnect();
       clearTimeout(retry);
-      ws?.close();
     };
   }, []);
   useEffect(() => {

@@ -1,5 +1,47 @@
 import { test, expect } from "@playwright/test";
 const url = process.env.LIVE_URL!;
+test("silent score socket repairs the gap even while chat arrives", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  const [match] = await (await page.request.get(url + "/api/matches")).json();
+  const last = match.feed.at(-1);
+  const earlier = match.feed.slice(0, -2);
+  const cursor = last.seq - 2;
+  let advanced = false;
+  await page.route("**/api/matches", (route) => route.fulfill({
+    json: advanced ? [match] : [{ ...match, seq: cursor, feed: earlier }],
+  }));
+  await page.route("**/balls?since=" + cursor, (route) =>
+    route.fulfill({ json: { balls: match.feed.slice(-2) } }),
+  );
+  const subscriptions: string[] = [];
+  let send!: (event: object) => void;
+  await page.routeWebSocket("**/ws?*", (socket) => {
+    subscriptions.push(new URL(socket.url()).searchParams.get("since")!);
+    send = (event) => socket.send(JSON.stringify(event));
+  });
+  await page.clock.install();
+  await page.goto(url);
+  await expect(page.locator(".online")).toBeVisible();
+  await page.clock.fastForward(8000);
+  send({ type: "chat", id: 999999, name: "QA", text: "Still here" });
+  await page.getByRole("button", { name: "Fan chat" }).click();
+  await expect(page.locator(".chat")).toContainText("Still here");
+  await page.clock.fastForward(4100);
+  await expect(page.getByText("Saved score at", { exact: false })).toBeVisible();
+  await page.clock.fastForward(600);
+  await expect.poll(() => subscriptions.length).toBe(2);
+  await expect(page.locator(".online")).toHaveCount(0);
+  advanced = true;
+  await page.clock.fastForward(14000);
+  await expect(page.locator(".online")).toBeVisible();
+  expect(subscriptions).toEqual([String(cursor), String(cursor), String(last.seq)]);
+  await page.getByRole("button", { name: "Commentary" }).click();
+  const rows = page.locator("[data-seq]");
+  await expect(rows.first()).toHaveAttribute("data-seq", String(last.seq));
+  await expect(rows.nth(1)).toHaveAttribute("data-seq", String(cursor + 1));
+  await expect(rows.nth(2)).toHaveAttribute("data-seq", String(cursor));
+});
+
 test("socket awards beat stale standings and chat repairs the subscription gap", async ({ page }) => {
   await page.setViewportSize({ width: 380, height: 780 });
   const [match] = await (await page.request.get(url + "/api/matches")).json();
@@ -66,10 +108,15 @@ test("a missed award repairs standings once and a late duplicate cannot rewind t
 });
 test("missed commentary recovers while the socket stays open", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
-  await page.routeWebSocket("**/ws?*", () => {});
+  let deliver!: (ball: object) => void;
+  await page.routeWebSocket("**/ws?*", (socket) => {
+    deliver = (ball) => socket.send(JSON.stringify(ball));
+  });
   const [match] = await (await page.request.get(url + "/api/matches")).json();
   const stored = match.feed.filter((b: { line?: string }) => b.line);
-  expect(stored.length).toBeGreaterThan(6);
+  expect(stored.length).toBeGreaterThan(11);
+  // Keep scoring through the commentary retry and the quiet period after repair.
+  const ongoing = stored.splice(-5);
   const ball = stored[0];
   const newest = stored.at(-1);
   let reads = 0;
@@ -86,10 +133,21 @@ test("missed commentary recovers while the socket stays open", async ({ page }) 
   const row = page.locator(`[data-seq="${ball.seq}"]`);
   await expect(row).toContainText("AI commentary delayed");
   await expect.poll(() => reads).toBe(2);
-  await page.clock.fastForward(16000);
+  async function advance() {
+    await page.clock.fastForward(9500);
+    const next = ongoing.shift();
+    deliver(next);
+    await expect(page.locator("[data-seq]").first()).toHaveAttribute(
+      "data-seq", String(next.seq),
+    );
+  }
+  await advance();
+  await advance();
   await expect(row).toContainText(ball.line);
-  await expect(page.locator("[data-seq]").first()).toHaveAttribute("data-seq", String(newest.seq));
-  await page.clock.fastForward(30000);
+  await advance();
+  await advance();
+  await advance();
+  await page.clock.fastForward(2000);
   expect(reads).toBe(3);
   await expect(page.locator(".online")).toBeVisible();
 });
