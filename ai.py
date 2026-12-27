@@ -115,8 +115,11 @@ def scorecard_answer(question, state):
     if q in ("who is batting", "who is on strike", "batting pair", "who's batting"):
         if not state.get("onStrike"):
             return "Innings complete. Check the final batting card."
-        return f"{state['team']}: {state['onStrike']} on strike with {state['nonStriker']} at the other end."
-    if q in ("who is playing", "which teams are playing", "teams"):
+        def figures(name):
+            stats = state.get("batting", {}).get(name, {})
+            return f"{name} {stats.get('runs', 0)} ({stats.get('balls', 0)})"
+        return f"{state['team']}: {figures(state['onStrike'])} on strike with {figures(state['nonStriker'])} at the other end."
+    if q in ("which teams", "who plays today", "who is playing", "which teams are playing", "teams"):
         return f"Match {state['cycle']}: {state['team']} batting against {state['fielding']}."
     active = state.get("nextBowler")
     if q in ("current bowler", "who is bowling", "bowler economy", "current bowler economy"):
@@ -153,6 +156,10 @@ def scorecard_answer(question, state):
             fours = sum(t["fours"] for t in card.values())
             sixes = sum(t["sixes"] for t in card.values())
             return f"{state['team']} boundaries: {fours + sixes} (fours {fours}, sixes {sixes})."
+    if q in ("what is the target", "target", "how many to win", "runs needed", "what is the required run rate"):
+        if not state.get("target"):
+            return "The target is set after the first innings."
+        q = "chase"
     if state.get("target") and q in (
         "chase", "how many runs are needed", "how many runs to win"
     ):
@@ -197,9 +204,9 @@ async def ask(question, s, balls):
             "what is the current score",
             "score now", "what's the score", "whats the score", "what is the score now", "how many runs",
         ],
-        "leader": ["top scorer", "who is the top scorer", "who scored the most runs"],
+        "leader": ["who is leading with the bat", "who has the most runs", "top scorer", "who is the top scorer", "who scored the most runs"],
         "last": [
-            "last ball",
+            "last ball", "what was the last ball", "what just happened",
             "what happened last ball",
             "what happened on the last ball",
         ],
@@ -253,7 +260,18 @@ def commentary_options(b):
         "4": f"{player} finds the boundary for four",
         "6": f"Six for {player} off {bowler}",
     }.get(str(b["event"]), f"{player} adds {fact.lower()}")
-    return [action, f"{bowler} to {player}: {fact.lower()}"]
+    alternate = {
+        "W": f"{player} is out to {bowler}",
+        "wd": f"One extra as {bowler} bowls wide",
+        "nb": f"No-ball from {bowler}, one extra",
+        "0": f"No run for {player} against {bowler}",
+        "1": f"{player} picks up a single",
+        "2": f"{player} takes two off {bowler}",
+        "3": f"Three for {player} off {bowler}",
+        "4": f"Four for {player} off {bowler}",
+        "6": f"{player} hits {bowler} for six",
+    }[str(b["event"])]
+    return [action, f"{bowler} to {player}: {fact.lower()}", alternate]
 
 
 def context(b):
@@ -269,10 +287,11 @@ def context(b):
 
 
 def validated_line(ball, response):
-    # Some hosted responses append an explanation. Only the exact factual
-    # clause can survive. Discard all prose outside the verified span.
+    # Only exact delivery-specific facts can pass through the model boundary.
+    # Discard explanations as a unit. A comma cannot introduce another fact.
+    clause = re.split(r"[,!.\n]", response.strip(' "\''), 1)[0].strip(' "\'')
     for option in [*commentary_options(ball), EVENTS[str(ball["event"])]]:
-        if re.search(r"(?<!\w)" + re.escape(option) + r"(?!\w)", response, re.I):
+        if clause.casefold() == option.casefold():
             return option + ". " + context(ball) + "."
     raise ValueError("Unverified delivery")
 
@@ -289,14 +308,16 @@ async def comment(pool, notify):
             b = row["data"]
             fact = EVENTS[str(b["event"])]
             options = commentary_options(b)
+            if not row["attempts"] and str(b["event"]) in ("W", "4", "6", "0"):
+                prompt = "Cricket. Write one exact option: " + options[0] + " OR " + options[2]
+            else:
+                prompt = "Cricket. Repeat exactly: " + (options[b["seq"] % 3] if row["attempts"] < 2 else fact)
 
             try:
                 phrase = await generate(
                     "ball",
-                    "Cricket. Repeat exactly: " + (
-                        options[b["seq"] % 2] if row["attempts"] < 2 else fact
-                    ),
-                    16,
+                    prompt,
+                    14,
                 )
                 phrase = validated_line(b, phrase)
             except (HTTPException, ValueError):
@@ -322,10 +343,21 @@ async def summarize(balls):
     high = max(balls[:-1] or balls, key=lambda b: b["added"])
     rest = [b for b in balls if b["seq"] not in {high["seq"], last["seq"]}]
     turn = next((b for b in rest if b["event"] == "W"), rest[0] if rest else last)
-    facts = [
-        f"#{b['seq']} - {b['player']} at {b['overs']} overs: {EVENTS[str(b['event'])]}"
-        for b in (high, turn, last)
-    ]
+    def moment(ball):
+        event = EVENTS[str(ball["event"])]
+        return (f"#{ball['seq']} / {ball['overs']} ov / {ball.get('bowler', 'Bowler')} to "
+                f"{ball['player']}: {event}. {ball['runs']}/{ball['wickets']}")
+
+    # A chase can end on its first delivery. Give it an equation and outcome
+    # instead of ranking three copies of the same event.
+    if len(balls) < 3:
+        facts = [
+            f"{last['team']} started the chase needing {last.get('target', 0)} runs.",
+            moment(balls[0]),
+            context(last) + ".",
+        ]
+    else:
+        facts = [moment(b) for b in (high, turn, last)]
     order = await generate(
         "summary",
         "Order these cricket highlights by importance. Return only ABC or BAC or CAB. A: "
@@ -340,6 +372,6 @@ async def summarize(balls):
     if sorted(order) != list("ABC"):
         raise HTTPException(503, "Summary unavailable. Please retry.")
     return dict(
-        summary=f"{last['team']} finished on {last['runs']}/{last['wickets']} after {last['overs']} overs.",
+        summary=f"Match {last['cycle']}, innings {last['innings']} / {last['team']} finished on {last['runs']}/{last['wickets']} after {last['overs']} overs.",
         highlights=[facts[ord(c) - 65] for c in order],
     )

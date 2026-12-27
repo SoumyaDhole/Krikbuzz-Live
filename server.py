@@ -11,6 +11,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from score import restore_innings, delivery, draw, start, upcoming, BUCKETS
 import ai
+import re
 import alerts
 
 secret = os.environ["JWT_SECRET"]
@@ -414,6 +415,22 @@ async def predict(body: Pick, user=Depends(fan)):
     return dict(cycle=cycle, **body.model_dump(exclude={"cycle"}))
 
 
+@app.get(prefix + "/my-rank", dependencies=[Depends(match)])
+async def my_rank(response: Response, user=Depends(fan)):
+    response.headers["Cache-Control"] = "private, no-store"
+    cycle = (await current())["cycle"]
+    row = await pool.fetchrow(
+        """with totals as (
+          select fan, sum(points)::int as pts from picks
+          where match='demo' and cycle=$1 and points is not null group by fan
+        ), ranking as (
+          select fan, pts, row_number() over(order by pts desc, fan) as position from totals
+        ) select pts,position from ranking where fan=$2""",
+        cycle, user["id"],
+    )
+    return dict(cycle=cycle, rank=row["position"] if row else None, points=row["pts"] if row else 0)
+
+
 @app.get(prefix + "/my-picks", dependencies=[Depends(match)])
 async def my_picks(response: Response, user=Depends(fan)):
     response.headers["Cache-Control"] = "private, no-store"
@@ -469,6 +486,18 @@ async def results():
         {key: ball.get(key) for key in ("cycle", "target", "runs", "wickets", "result", "margin", "team", "fielding")}
         for (ball,) in rows if ball.get("result")
     ]
+
+
+@app.get(prefix + "/moments/{cycle}", dependencies=[Depends(match)])
+async def moments(cycle: int):
+    if not 1 <= cycle <= 2_147_483_647:
+        raise HTTPException(404, "Unknown match number")
+    rows = await pool.fetch(
+        """select data from balls where match='demo' and cycle=$1
+        and data->>'event' in ('4','6','W') order by seq""", cycle,
+    )
+    columns = ("seq", "innings", "event", "player", "bowler", "overs", "runs", "wickets")
+    return [{key: row["data"].get(key) for key in columns} for row in rows]
 
 
 @app.get(prefix + "/results/{cycle}", dependencies=[Depends(match)])
@@ -527,7 +556,25 @@ class Question(BaseModel):
 @app.post(prefix + "/ask", dependencies=[Depends(match)])
 async def ask(body: Question, user=Depends(fan)):
     s = await current()
-    if body.question.casefold().strip(" ?!.") in (
+    q = body.question.casefold().strip(" ?!.")
+    if q in ("league table", "league standings", "who leads the league", "who is leading the league"):
+        table = await league_table(s)
+        if not table or not any(t["played"] for t in table):
+            return dict(answer="No completed fixtures yet this season.")
+        return dict(answer="League / " + " | ".join(
+            f"{i}. {t['name']}: {t['points']} pts from {t['played']} games"
+            for i,t in enumerate(table, 1)
+        ))
+    if q in ("next match", "who plays next", "next fixture", "which teams play next"):
+        plan = s.get("season")
+        if plan:
+            i = s["cycle"] - plan["first"] + 1
+            if i < len(plan["games"]):
+                a, b = plan["games"][i]
+                return dict(answer=f"Fixture {s['cycle'] + 1}: {a} bat first against {b}.")
+        return dict(answer="Next season fixtures are drawn at the rollover.")
+    historical = re.fullmatch(r"(?:match (\d{1,8}) result|who won match (\d{1,8})|result of match (\d{1,8}))", q)
+    if historical or q in (
         "last match result",
         "who won the last match",
         "what was the last match result",
@@ -535,6 +582,11 @@ async def ask(body: Question, user=Depends(fan)):
         cycle = s["cycle"] if s.get("result") else s["cycle"] - 1
         if cycle < 1:
             return dict(answer="The first match is still in progress.")
+        if historical:
+            requested = int(next(g for g in historical.groups() if g))
+            if not 1 <= requested <= cycle:
+                return dict(answer="Choose a completed match from Results.")
+            cycle = requested
         first, chase = await scorecards(cycle)
         margin = " by " + chase["margin"] if chase.get("margin") else ""
         return dict(answer=(

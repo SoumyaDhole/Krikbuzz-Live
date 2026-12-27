@@ -309,6 +309,8 @@ async def test_private_picks_and_completed_results(demo, monkeypatch):
     assert await server.my_picks(response, fan) == [
         dict(cycle=1, innings=1, over=1, bucket="6-10", points=first_over["awards"]["6-10"])
     ]
+    saved_rank = await server.my_rank(response, fan)
+    assert saved_rank == dict(cycle=1, rank=1, points=first_over["awards"]["6-10"])
     result = (await server.results())[0]
     assert result["result"] == ball["result"]
     assert result["runs"] == ball["runs"]
@@ -317,6 +319,9 @@ async def test_private_picks_and_completed_results(demo, monkeypatch):
     assert f"{ball['team']} {ball['runs']}/{ball['wickets']}" in answer
     await server.tick(True)
     assert (await server.ask(question, fan))["answer"] == answer
+    assert await server.my_rank(response, fan) == dict(cycle=2, rank=None, points=0)
+    assert (await server.ask(server.Question(question="Who won match 1?"), fan))["answer"] == answer
+    assert "completed" in (await server.ask(server.Question(question="Who won match 2?"), fan))["answer"]
     assert await server.results() == [result]
     first, chase = await server.scorecards(1)
     terminal = next(e for e in sent if e["type"] == "ball" and e["end"])
@@ -326,3 +331,35 @@ async def test_private_picks_and_completed_results(demo, monkeypatch):
     with pytest.raises(HTTPException) as active:
         await server.scorecards(2)
     assert active.value.status_code == 404
+
+    schedule = await server.league()
+    assert len(schedule["season"]["games"]) == 15
+    assert sum(row["played"] for row in schedule["table"]) == 0
+    for _ in range(110):
+        ending = await server.tick(True)
+        if ending.get("result"):
+            break
+    assert ending.get("result")
+    moments = await server.moments(2)
+    assert [r["seq"] for r in moments] == [
+        e["seq"] for e in sent if e["type"]=="ball" and e["cycle"]==2 and e["event"] in (4,6,"W")
+    ]
+    season = await server.league()
+    assert sum(t["points"] for t in season["table"]) == 2
+    assert sum(t["played"] for t in season["table"]) == 2
+    if ending["result"] != "Tie":
+        assert ending["result"] == season["table"][0]["name"] + " win"
+    for phrase in ("League table", "Next match"):
+        response = await server.ask(server.Question(question=phrase), fan)
+        assert any(t["name"] in response["answer"] for t in season["table"])
+
+
+async def test_key_moments_are_ordered_and_match_scoped(demo,monkeypatch):
+    server, _, _ = demo
+    events = iter([4,1,0,"W",6])
+    monkeypatch.setattr(server,"draw",lambda state:next(events))
+    for _ in range(5):
+        await server.tick(True)
+    rows = await server.moments(1)
+    assert [(b["seq"], b["event"], b["runs"]) for b in rows] == [(1,4,4),(4,"W",5),(5,6,11)]
+    assert await server.moments(2)==[]

@@ -790,3 +790,35 @@ main :is(input,button,summary) {scroll-margin-top:165px}
 .switcher button:focus-visible {outline-color:white}
 .batters td:first-child {text-align:left}
 .chat:focus-visible,.feed:focus-visible {outline:2px solid var(--ice)}
+
+.switcher button[aria-pressed=true]:focus {background:var(--lime);color:#142508}
+button {transition:none}
+.score small {white-space:nowrap}
+.fixture:has(.archive[open]) {display:block}
+.fixture:has(.archive[open])>span {margin-left:10px}
+.fixture .archive {margin-bottom:0}
+#league .fixture strong {overflow-wrap:anywhere}
+#league .fixture .archive[open] {margin-top:8px}
+@media (min-width:761px) and (max-width:940px) {
+  .grid {grid-template-columns:minmax(0,1fr) minmax(320px, .88fr)}
+  .row {gap:7px;padding-inline:10px}
+  .dock button {font-size:13px}
+  .row p {font-size:14px}
+  .card {padding:14px}
+}
+
+.personal, .pick-status {color:var(--lime)}
+.moments summary {padding:12px 0;cursor:pointer;color:var(--ice);font-weight:700}
+.moment {display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.moment b {display:grid;place-items:center;border-radius:50%;background:#354763;width:28px;height:28px;flex-shrink:0}
+.moment strong {margin-left:auto}
+.moment small {white-space:nowrap}
+
+.answer:empty {display:none}
+.centre>.reaction {margin:12px 12px 0}
+.centre>.reaction+ .chat {height:clamp(160px,32vh,330px)}
+.ask .answer:not(:empty) {line-height:1.6;margin-top:14px;padding:15px}
+.answer span:first-child {color:var(--ink)}
+.hero .crest {color:var(--sky)}
+.hero .strip b[data-ball=wd],.hero .strip b[data-ball=nb] {color:#ffd68a;background:#473722}
+.hero .strip b[data-ball="0"] {color:#eef5ff;background:#334660}
