@@ -8,7 +8,9 @@ An always-running simulated cricket match. Watch without an account. Use Sign in
 
 Follow a five-over simulation in match demo. The two sides play one innings each and the next match follows automatically. The score strip shows the batting pair and bowler for the next delivery. A chase adds the target, remaining balls and required rate. Open First innings scorecard during the chase to compare both cards.
 
-Pick a total for the match, innings and over printed above the three buttons. A wide or no-ball locks the pick. Exact earns 10 points, a neighbouring range earns 3 and the other range earns 0. A short final over is unscored. In the score, 2.4 overs means two complete overs plus four legal balls. Sign back in to recover recent picks on another device. The browser shows up to two receipts for overs in the last 30 deliveries. The leaderboard resets each match.
+Pick a total for the match, innings and over printed above the three buttons. A wide or no-ball locks the pick. Exact earns 10 points, a neighbouring range earns 3 and the other range earns 0. A short final over is unscored. In the score, 2.4 overs means two complete overs plus four legal balls. Sign back in to recover recent picks on another device. Recent picks show up to two outcomes. A settled over outside the 30-delivery feed shows stored points. An over that never starts earns no points. The leaderboard resets each match.
+
+Read the over strip for the running over total. A no-ball gives a free hit until the next legal ball unless the innings ends. Open Batting to check extras or expand Fall of wickets to see each dismissal, score and over. A second card is available during the chase. The simulation has five wickets per side and no run-outs.
 
 Open Recent results below the leaderboard for the last five completed games. The first figure is the first innings total. The second shows chase runs and wickets lost. Live batters show runs (legal balls), and the bowler shows wickets/runs conceded. This simulation uses a single penalty run for each wide or no-ball.
 

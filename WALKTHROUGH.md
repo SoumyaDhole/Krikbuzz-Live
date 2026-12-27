@@ -38,3 +38,10 @@ Allow 20 minutes. Only describe work you can explain and verify. Read the bluepr
 - Compare the live over in the strip with the labelled prediction innings and over. Explain why a wide can close entry without changing the legal count. Reload after a pick. Inspect my-picks and explain how the bearer identifies the fan and how PostgreSQL prevents double awards.
 - Open Fan chat in two independent browser profiles. Moderation precedes the database insert. The insert produces the ID and timestamp. Explain how identical IDs arriving over HTTP and WebSocket collapse to one message.
 - Explain the 516.83 ms upper estimate, the 2.771037 s restart interval, the one pending line followed by a complete audit, the simulated device checks and the competing deadlines. Rehearse the bounded Ask vocabulary and the difference between a scorecard answer and a hosted intent selection.
+
+## Round 3 judge rehearsal
+
+- Show Extras and open Fall of wickets with Enter. Read the dismissal score and over. Add the batter runs and the two extras columns to check the total. On a no-ball point out the extra run, unchanged legal count and free hit. A wide keeps that protection. A winning extra ends the chase.
+- Explain the difference between drawing the next simulated event and replaying an old event. Show the locked upgrade and the regression that deliberately corrupts a card. Explain why recomputing the draw would rewrite history.
+- Compare a completed over with your points. Show the server points after the over leaves the feed. Explain how a chase can end before a predicted over begins.
+- Rehearse the measured 312.11 ms upper bound, how ten sockets resume and why an external six-second replay probe complements a local freshness timer. Describe hosted AI wording constraints, stored facts and the limits of synthetic voice and push tests.

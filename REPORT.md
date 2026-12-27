@@ -63,3 +63,21 @@ The two-team demo continues. Introducing a league would change the mapping from 
 > Follow simulated five-over cricket with live player figures, recent results and delivery replay.\
 > Predict the next over, recover your picks across sessions and chat with AI moderation.\
 > Ask about the score, hear a delivery or review three AI-ranked moments. Tested with 50 simultaneous clients.
+
+## Round 3 handover / 27 December 2026 IST
+
+[Live match](https://krikbuzz.13-233-154-255.sslip.io/) · [Public repository](https://github.com/SoumyaDhole/Krikbuzz-Live) · [Deployed application 177bf3c](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/177bf3c) · [Operations baa89c2](https://github.com/SoumyaDhole/Krikbuzz-Live/commit/baa89c2)
+
+The public service continues one five-over simulated game under demo. Free hits, extras, dismissal scores, live over totals and recent prediction points shipped. The new draw excludes bowler wickets on a free hit. Older events retain their recorded outcomes. The feature follows the [ICC free-hit provision](https://www.icc-cricket.com/news/mens-t20i-match-clause-21-no-ball). Reviewing the [LiveScore cricket service](https://www.livescore.com/en/cricket/) informed the emphasis on accessible match records and recent results. Standings, knockouts, squads by season and historical Ask remain deferred because historical replay depends on stable player identities. The prompt accepts a limited English vocabulary. The commentary model chooses between two event phrases and the recap ranks three stored moments.
+
+The acceptance matrix records the public 50-client sample, six Chromium passes, 26 Python checks and hosted inference comparisons. Cloudflare lists [10,000 free neurons a day](https://developers.cloudflare.com/workers-ai/platform/pricing/). On 27 December UTC this app had booked 829.491 including 12.183 interactive at the 10261 checkpoint. The first 102 successful ball calls since the release averaged 785 ms and project to about 4,068 neurons per day at a 2.75 second cadence. Retry costs, shared workloads and interactive demand can change this. The app's reservation gates are 8,800 total and 2,800 interactive. Other account usage is outside the ledger.
+
+The EC2 volume had 26 GiB available. The ball relation including indexes averaged about 1,001 bytes per row. At the configured pace 36 more days add roughly 1.05 GiB for that relation. Other tables, WAL, backups and logs add space. The public HTTPS check, local recovery timer and certificate timer complement the two workers. Availability remains dependent on one instance, its IP, DNS, credits and upstream services. The current operator estimate is $121.21. AWS expiry and applicability remain unconfirmed. Personal microphone capture, installed-device push and sustained January uptime remain open.
+
+The [public event page](https://acciojob.com/aiopen/rules) lists 26 December at 11:59 PM IST. The supplied blueprint says 27 December. The problem-specific authenticated portal and entry state require the entrant's own check. The participant reviews, explains AI contributions and submits personally.
+
+### Three-line submission draft
+
+> Follow simulated five-over cricket with live cards, free hits and a wicket timeline.<br>
+> Predict the next over, recover points and join moderated fan chat.<br>
+> Ask about stored scores or review AI-ranked highlights. Tested with 50 simultaneous fans.
