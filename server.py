@@ -445,6 +445,21 @@ async def results():
     ]
 
 
+@app.get(prefix + "/results/{cycle}", dependencies=[Depends(match)])
+async def scorecards(cycle: int):
+    if not 1 <= cycle <= 2_147_483_647:
+        raise HTTPException(404, "Unknown match number")
+    rows = await pool.fetch(
+        """select data from balls where match='demo' and cycle=$1
+        and data->>'end'='true' order by seq""",
+        cycle,
+    )
+    cards = [row["data"] for row in rows]
+    if [card["innings"] for card in cards] != [1, 2] or not cards[-1].get("result"):
+        raise HTTPException(404, "Completed scorecards unavailable")
+    return cards
+
+
 @app.get(prefix + "/leaderboard", dependencies=[Depends(match)])
 async def leaderboard():
     return await board(pool, (await current())["cycle"])

@@ -1,5 +1,36 @@
 import { test, expect } from "@playwright/test";
 const url = process.env.LIVE_URL!;
+test("completed scorecards stay on the chosen match", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto(url);
+  const link = page.locator(".archive summary").first();
+  await expect(link).toBeVisible();
+  const cycle = (await link.getAttribute("aria-label"))!.split(" ").at(-1);
+  const response = page.waitForResponse((r) =>
+    r.url().endsWith("/results/" + cycle),
+  );
+  await link.press("Enter");
+  const cards = await (await response).json();
+  expect(cards).toHaveLength(2);
+  expect(cards[0].runs + 1).toBe(cards[1].target);
+  for (const card of cards) {
+    expect(card.cycle).toBe(Number(cycle));
+    const section = page.getByRole("region", {
+      name: `Match ${cycle} innings ${card.innings}`,
+    });
+    await expect(section.getByRole("heading", { level: 3 })).toContainText(
+      `${card.team} ${card.runs}/${card.wickets}`,
+    );
+    await expect(section.getByRole("table")).toHaveCount(2);
+    expect(
+      await section.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await expect(page.locator(".archive[open] table")).toHaveCount(4);
+  await link.press("Enter");
+  await expect(page.locator(".archive[open]")).toHaveCount(0);
+});
 for (const width of [380, 1280]) {
   test("fan at " + width, async ({ page, context }) => {
     test.setTimeout(65000);

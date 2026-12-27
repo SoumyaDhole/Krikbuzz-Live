@@ -559,3 +559,17 @@ main > [role="alert"] {
   padding-inline: 8px;
   color: #084935;
 }
+.archive {
+  border-bottom: 1px solid #dae4df;
+  margin-bottom: 14px;
+}
+.archive summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: #09614b;
+  font-weight: bold;
+}
+.archive section {
+  border-top: 1px solid #dae4df;
+  padding-bottom: 12px;
+}

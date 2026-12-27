@@ -91,6 +91,151 @@ function ReadAloud({ text, label }: { text: string; label: string }) {
   );
 }
 
+function Scorecard({ card }: { card: Ball }) {
+  if (!card.batting) return <p>Player figures unavailable for this innings.</p>;
+  return (
+    <>
+      <h2>Batting</h2>
+      <table className="batters">
+        <caption>
+          {card.team} {card.runs}/{card.wickets} / Innings {card.innings}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Player</th>
+            <th scope="col">R</th>
+            <th scope="col">B</th>
+            <th scope="col">4s</th>
+            <th scope="col">6s</th>
+            <th scope="col" aria-label="Strike rate">
+              SR
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(card.batting).map(([name, t]) => (
+            <tr key={name}>
+              <th scope="row">
+                {name}
+                {t.out ? " (out)" : name === card.onStrike ? " *" : ""}
+              </th>
+              <td>{t.runs}</td>
+              <td>{t.balls}</td>
+              <td>{t.fours ?? "-"}</td>
+              <td>{t.sixes ?? "-"}</td>
+              <td>{t.balls ? ((100 * t.runs) / t.balls).toFixed(1) : "-"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {card.wides !== undefined && card.noBalls !== undefined && (
+        <p>
+          Extras <strong>{card.wides + card.noBalls}</strong> · Wides{" "}
+          {card.wides} · No-balls {card.noBalls}
+        </p>
+      )}
+      {!!card.falls?.length && (
+        <details>
+          <summary>Fall of wickets ({card.falls.length})</summary>
+          {card.falls.map((fall, index) => (
+            <p key={index}>
+              <strong>
+                {fall.runs}/{index + 1}
+              </strong>{" "}
+              · {fall.player} · {fall.overs} ov
+            </p>
+          ))}
+        </details>
+      )}
+      {card.bowling && (
+        <>
+          <h2>Bowling</h2>
+          <table className="batters">
+            <caption>
+              {card.fielding} / Innings {card.innings}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Player</th>
+                <th scope="col">Ov</th>
+                <th scope="col">R</th>
+                <th scope="col">W</th>
+                <th scope="col">Econ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.entries(card.bowling).map(([name, t]) => (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  <td>
+                    {Math.floor(t.balls / 6)}.{t.balls % 6}
+                  </td>
+                  <td>{t.runs}</td>
+                  <td>{t.wickets}</td>
+                  <td>{t.balls ? ((6 * t.runs) / t.balls).toFixed(2) : "-"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      <p>
+        Overs show completed overs and balls. 2.4 means two overs plus four
+        legal balls.
+      </p>
+    </>
+  );
+}
+
+function ResultCards({ cycle }: { cycle: number }) {
+  const [open, setOpen] = useState(false);
+  const [cards, setCards] = useState<Ball[]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!open || cards.length) return;
+    const controller = new AbortController();
+    setFailed(false);
+    fetch(path + "results/" + cycle, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then((rows) => setCards(rows))
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [cycle, open, cards.length]);
+
+  return (
+    <details
+      className="archive"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary aria-label={`View scorecards for match ${cycle}`}>
+        View scorecards
+      </summary>
+      {failed ? (
+        <p role="alert">Scorecards unavailable. Close and reopen to retry.</p>
+      ) : !cards.length ? (
+        <p role="status">Loading scorecards…</p>
+      ) : (
+        cards.map((card) => (
+          <section
+            key={card.innings}
+            aria-label={`Match ${cycle} innings ${card.innings}`}
+          >
+            <h3>
+              {card.team} {card.runs}/{card.wickets} · {card.overs} ov
+            </h3>
+            <Scorecard card={card} />
+          </section>
+        ))
+      )}
+    </details>
+  );
+}
+
 function App() {
   const [feed, setFeed] = useState<Ball[]>(() =>
     JSON.parse(localStorage.lastScore || "[]"),
@@ -853,107 +998,7 @@ function App() {
                           : "First innings scorecard"}
                       </button>
                     )}
-                    <h2>Batting</h2>
-                    <table className="batters">
-                      <caption>
-                        {card.team} {card.runs}/{card.wickets} / Innings{" "}
-                        {card.innings}
-                      </caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Player</th>
-                          <th scope="col">R</th>
-                          <th scope="col">B</th>
-                          <th scope="col">4s</th>
-                          <th scope="col">6s</th>
-                          <th scope="col" aria-label="Strike rate">
-                            SR
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {Object.entries(card.batting).map(([name, t]) => (
-                          <tr key={name}>
-                            <th scope="row">
-                              {name}
-                              {t.out
-                                ? " (out)"
-                                : name === card.onStrike
-                                  ? " *"
-                                  : ""}
-                            </th>
-                            <td>{t.runs}</td>
-                            <td>{t.balls}</td>
-                            <td>{t.fours ?? "-"}</td>
-                            <td>{t.sixes ?? "-"}</td>
-                            <td>
-                              {t.balls
-                                ? ((100 * t.runs) / t.balls).toFixed(1)
-                                : "-"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {card.wides !== undefined && card.noBalls !== undefined && (
-                      <p>
-                        Extras <strong>{card.wides + card.noBalls}</strong> ·
-                        Wides {card.wides} · No-balls {card.noBalls}
-                      </p>
-                    )}
-                    {!!card.falls?.length && (
-                      <details>
-                        <summary>Fall of wickets ({card.falls.length})</summary>
-                        {card.falls.map((fall, index) => (
-                          <p key={index}>
-                            <strong>
-                              {fall.runs}/{index + 1}
-                            </strong>{" "}
-                            · {fall.player} · {fall.overs} ov
-                          </p>
-                        ))}
-                      </details>
-                    )}
-                    {card.bowling && (
-                      <>
-                        <h2>Bowling</h2>
-                        <table className="batters">
-                          <caption>
-                            {card.fielding} / Innings {card.innings}
-                          </caption>
-                          <thead>
-                            <tr>
-                              <th scope="col">Player</th>
-                              <th scope="col">Ov</th>
-                              <th scope="col">R</th>
-                              <th scope="col">W</th>
-                              <th scope="col">Econ</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {Object.entries(card.bowling).map(([name, t]) => (
-                              <tr key={name}>
-                                <th scope="row">{name}</th>
-                                <td>
-                                  {Math.floor(t.balls / 6)}.{t.balls % 6}
-                                </td>
-                                <td>{t.runs}</td>
-                                <td>{t.wickets}</td>
-                                <td>
-                                  {t.balls
-                                    ? ((6 * t.runs) / t.balls).toFixed(2)
-                                    : "-"}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </>
-                    )}
-                    <p>
-                      Overs show completed overs and balls. 2.4 means two overs
-                      plus four legal balls.
-                    </p>
+                    <Scorecard card={card} />
                   </article>
                 )}
                 <article className="card">
@@ -977,15 +1022,18 @@ function App() {
                   <article className="card">
                     <h2>Recent results</h2>
                     {results.map((game) => (
-                      <p key={game.cycle}>
-                        <strong>
-                          Match {game.cycle} / {game.result}
-                          {game.margin && " by " + game.margin}
-                        </strong>
-                        <br />
-                        First innings {game.target - 1} / Chase {game.runs}/
-                        {game.wickets}
-                      </p>
+                      <div key={game.cycle}>
+                        <p>
+                          <strong>
+                            Match {game.cycle} / {game.result}
+                            {game.margin && " by " + game.margin}
+                          </strong>
+                          <br />
+                          First innings {game.target - 1} / Chase {game.runs}/
+                          {game.wickets}
+                        </p>
+                        <ResultCards cycle={game.cycle} />
+                      </div>
                     ))}
                   </article>
                 )}
