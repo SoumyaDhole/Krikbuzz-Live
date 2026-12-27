@@ -31,13 +31,24 @@ async def run():
         assert b["seq"] == since + n
         totals_for_player = aggregated.setdefault((b["cycle"], b["innings"]), {})
         player_stats = totals_for_player.setdefault(
-            b["player"], dict(runs=0, balls=0, out=False)
+            b["player"], dict(runs=0, balls=0, out=False, fours=0, sixes=0)
         )
         player_stats["runs"] += b["bat"]
         player_stats["balls"] += int(b["event"] not in ("wd", "nb"))
+        player_stats["fours"] += int(b["event"] == 4)
+        player_stats["sixes"] += int(b["event"] == 6)
         player_stats["out"] = b["event"] == "W"
         if "batting" in b:
-            assert b["batting"] == totals_for_player
+            if "bowling" in b:
+                assert b["batting"] == totals_for_player
+                assert sum(t["runs"] for t in b["bowling"].values()) == b["runs"]
+                assert sum(t["balls"] for t in b["bowling"].values()) == b["legal"]
+                assert sum(t["wickets"] for t in b["bowling"].values()) == b["wickets"]
+            else:
+                assert b["batting"] == {
+                    name: {key: stats[key] for key in ("runs", "balls", "out")}
+                    for name, stats in totals_for_player.items()
+                }
             assert b["legal"] == sum(a["balls"] for a in totals_for_player.values())
             assert b["wickets"] == sum(a["out"] for a in totals_for_player.values())
             cards += 1

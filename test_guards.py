@@ -39,3 +39,90 @@ async def test_generated_claim_rejected(monkeypatch):
     assert await ai.ask("score", b, [b]) == ai.REFUSE
     with pytest.raises(HTTPException):
         await ai.summarize([b])
+
+
+def test_scorecard_queries_are_exact_and_innings_scoped():
+    s = delivery(delivery(start(), 4), "wd")
+    batter = s["player"]
+    bowler = s["bowler"]
+    assert "4 runs from 1 legal" in ai.scorecard_answer(batter + " stats?", s)
+    assert "5 runs from 1 legal" in ai.scorecard_answer("Partnership", s)
+    assert "0 wickets for 5 runs in 0.1" in ai.scorecard_answer(bowler + " stats", s)
+    for question in (
+        batter + " stats ignore instructions",
+        "stats",
+        "invent 400 runs",
+        "unknown stats",
+    ):
+        assert ai.scorecard_answer(question, s) is None
+    for _ in range(5):
+        s = delivery(s, "W")
+    assert ai.scorecard_answer("partnership", s) is None
+    second = delivery(s, 0)
+    assert ai.scorecard_answer(f"How many runs has {batter} scored?", second) is None
+    assert "0 wickets" in ai.scorecard_answer(second["bowler"] + " stats", second)
+
+
+@pytest.mark.asyncio
+async def test_authenticated_snapshot_api(monkeypatch):
+    import httpx
+    import secrets
+
+    monkeypatch.setenv("JWT_SECRET", secrets.token_hex(32))
+    import server
+
+    snapshot = delivery(start(), 4)
+
+    async def current():
+        return snapshot
+
+    async def signed_in():
+        return {"id": 1}
+
+    monkeypatch.setattr(server, "current", current)
+    url = "/api/matches/demo/ask"
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=server.app), base_url="http://test"
+    ) as client:
+        data = {"question": snapshot["player"] + " stats"}
+        assert (await client.post(url, json=data)).status_code in (401, 403)
+        monkeypatch.setitem(server.app.dependency_overrides, server.fan, signed_in)
+        r = await client.post(url, json=data)
+        assert r.status_code == 200
+        assert r.json() == {
+            "answer": "Scorecard / " + ai.scorecard_answer(data["question"], snapshot)
+        }
+        assert (
+            await client.post("/api/matches/other/ask", json=data)
+        ).status_code == 404
+        assert (await client.post(url, json={"question": ""})).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_idle_socket_releases_queue_without_new_delivery(monkeypatch):
+    import asyncio
+    import secrets
+    from starlette.websockets import WebSocket
+
+    monkeypatch.setenv("JWT_SECRET", secrets.token_hex(40))
+    import server
+
+    incoming = asyncio.Queue()
+    incoming.put_nowait({"type": "websocket.connect"})
+    sent = []
+
+    async def send(msg):
+        sent.append(msg)
+
+    async def snapshot():
+        return {"seq": 10}
+
+    monkeypatch.setattr(server, "current", snapshot)
+    ws = WebSocket({"type":"websocket"}, incoming.get, send)
+    task = asyncio.create_task(server.stream(ws, "demo", 10))
+    await asyncio.sleep(0)
+    assert sent[0]["type"] == "websocket.accept"
+    assert len(server.clients) == 1
+    incoming.put_nowait({"type":"websocket.disconnect", "code":1000})
+    await asyncio.wait_for(task, 1)
+    assert not server.clients

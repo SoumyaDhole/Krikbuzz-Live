@@ -513,3 +513,33 @@ main > [role="alert"] {
   outline: 3px solid #ea7419;
   outline-offset: -4px;
 }
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 14px;
+  color: #d5ede8;
+}
+.pair strong {
+  color: #beff73;
+}
+.batters :is(th, td) + :is(th, td) {
+  padding-left: 5px;
+}
+
+.listen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  color: #185451;
+  background: #eef7f3;
+  font-size: 14px;
+  padding: 8px 14px;
+}
+.read {
+  font-size: 14px;
+  padding: 8px 12px;
+}

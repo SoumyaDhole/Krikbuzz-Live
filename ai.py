@@ -93,6 +93,33 @@ async def moderate(body):
         raise HTTPException(503, "Moderation uncertain. Retry.")
 
 
+def scorecard_answer(question, state):
+    """Exact scorecard lookups use the committed snapshot without inference."""
+    q = question.casefold().strip(" ?!.")
+    if q in ("partnership", "current partnership", "what is the partnership"):
+        if state.get("onStrike"):
+            return (
+                f"Partnership: {state['onStrike']} and {state['nonStriker']}, "
+                f"{state['standRuns']} runs from {state['standBalls']} legal balls."
+            )
+    for name, t in state.get("batting", {}).items():
+        if q in (
+            f"{name.casefold()} stats",
+            f"how many runs has {name.casefold()} scored",
+        ):
+            return f"{name} scored {t['runs']} runs from {t['balls']} legal balls in innings {state['innings']}."
+    for name, t in state.get("bowling", {}).items():
+        if q in (
+            f"{name.casefold()} stats",
+            f"how many wickets has {name.casefold()} taken",
+        ):
+            return (
+                f"{name} took {t['wickets']} wickets for {t['runs']} runs "
+                f"in {t['balls'] // 6}.{t['balls'] % 6} overs."
+            )
+    return None
+
+
 async def ask(question, s, balls):
     q = question.lower().strip(" ?!.")
     allowed = {

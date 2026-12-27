@@ -9,7 +9,7 @@ from fastapi.security import HTTPBearer
 from pydantic import BaseModel, Field
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from score import rebuild_card, delivery, start, upcoming, points, BUCKETS
+from score import restore_innings, delivery, start, upcoming, BUCKETS
 import ai
 import alerts
 
@@ -71,14 +71,14 @@ async def tick(force=False):
         )
         if not old:
             return
-        if "batting" not in old:
-            # The first post-upgrade tick may be part-way through an old innings.
+        if "bowling" not in old and not old.get("end"):
+            # Upgrade only the current innings under the existing match lock.
             rows = await db.fetch(
                 "select data from balls where match='demo' and cycle=$1 and data->>'innings'=$2 order by seq",
                 old["cycle"],
                 str(old["innings"]),
             )
-            old["batting"] = rebuild_card(row["data"] for row in rows)
+            old = restore_innings(old, [row["data"]["event"] for row in rows])
         s = delivery(
             old,
             random.Random(old["seq"]).choices(
@@ -105,7 +105,7 @@ async def tick(force=False):
                     s["innings"],
                     s["over"],
                     bucket,
-                    points(bucket, s["overRuns"]),
+                    s["awards"][bucket],
                 )
     alerts.enqueue(s)
     await notify(dict(type="ball", **s))
@@ -260,9 +260,19 @@ async def match(id: str):
 @app.get("/api/matches")
 async def matches():
     s = await current()
+    # Keep the first card available even when 30 chase events fill the replay window.
+    first = None
+    if s.get("innings") == 2:
+        first = await pool.fetchval(
+            """select data from balls where match='demo' and cycle=$1 and seq<$2
+            and data->>'innings'='1' order by seq desc limit 1""",
+            s["cycle"],
+            s["seq"],
+        )
     return [
         dict(
             id="demo",
+            firstCard=first,
             **s,
             upcoming=upcoming(s),
             feed=await replay(max(0, s["seq"] - 30), s["seq"]),
@@ -313,6 +323,18 @@ async def stream(ws: WebSocket, matchId: str, since: int = 0):
     await ws.accept()
     queue = asyncio.Queue(128)
     clients.add(queue)
+
+    async def watch_disconnect():
+        # The stream is receive-only for fans. An idle connection can close
+        # without another delivery ever reaching send_json.
+        while True:
+            msg = await ws.receive()
+            if msg["type"] == "websocket.disconnect":
+                if not queue.full():
+                    queue.put_nowait(None)
+                return
+
+    watcher = asyncio.create_task(watch_disconnect())
     try:
         # Register first. Replay up to the initial watermark before processing
         # notifications buffered while PostgreSQL was sending the backlog.
@@ -320,12 +342,14 @@ async def stream(ws: WebSocket, matchId: str, since: int = 0):
         if since > high:
             await ws.close(code=1008)
             return
-        while True:
+        while not watcher.done():
             while since < high:
                 batch = await replay(since, min(high, since + 250))
                 if not batch:
                     return
                 for ball in batch:
+                    if watcher.done():
+                        return
                     await asyncio.wait_for(ws.send_json(ball), 3)
                     since = ball["seq"]
             try:
@@ -344,6 +368,8 @@ async def stream(ws: WebSocket, matchId: str, since: int = 0):
         pass
     finally:
         clients.discard(queue)
+        watcher.cancel()
+        await asyncio.gather(watcher, return_exceptions=True)
         try:
             await ws.close(code=1013)
         except (RuntimeError, WebSocketDisconnect):
@@ -433,6 +459,9 @@ class Question(BaseModel):
 @app.post(prefix + "/ask", dependencies=[Depends(match)])
 async def ask(body: Question, user=Depends(fan)):
     s = await current()
+    card = ai.scorecard_answer(body.question, s)
+    if card:
+        return dict(answer="Scorecard / " + card)
     rows = await pool.fetch(
         "select data from balls where match='demo' and cycle=$1 and seq<=$2 order by seq",
         s["cycle"],

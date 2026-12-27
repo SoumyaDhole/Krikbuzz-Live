@@ -42,8 +42,10 @@ def test_batting_card_and_chase():
         s = delivery(s, event)
         history.append(s)
     first = history[0]["player"]
-    assert history[0]["batting"][first] == dict(runs=0, balls=0, out=False)
-    assert s["batting"][first] == dict(runs=5, balls=3, out=True)
+    assert history[0]["batting"][first] == dict(
+        runs=0, balls=0, fours=0, sixes=0, out=False
+    )
+    assert s["batting"][first] == dict(runs=5, balls=3, fours=1, sixes=0, out=True)
     assert sum(player["runs"] for player in s["batting"].values()) == s["runs"] - 2
     assert sum(player["balls"] for player in s["batting"].values()) == s["legal"]
     assert s["batting"] == rebuild_card(history)
@@ -52,3 +54,77 @@ def test_batting_card_and_chase():
     chase = delivery(s, 1)
     assert chase["innings"] == 2 and first not in chase["batting"]
     assert sum(player["runs"] for player in chase["batting"].values()) == 1
+
+
+def test_live_pair_and_bowling():
+    s = delivery(start(), "wd")
+    original = s
+    name = s["bowler"]
+    assert s["onStrike"] == s["player"]
+    assert s["fielding"] != s["team"]
+    for event in ["nb", 6, 4, 1, 0, 0, "W"]:
+        s = delivery(s, event)
+    assert s["bowling"][name] == dict(balls=6, runs=13, wickets=1)
+    assert original["bowling"][name]["balls"] == 0
+    assert s["standRuns"] == s["standBalls"] == 0
+    assert s["onStrike"] == original["player"]
+    assert s["nonStriker"] != s["player"]
+    assert s["batting"][s["onStrike"]]["sixes"] == 1
+    assert s["nextBowler"] != name
+    following = delivery(s, "wd")
+    assert following["bowler"] == s["nextBowler"]
+    assert (following["standRuns"], following["standBalls"]) == (1, 0)
+    for _ in range(4):
+        following = delivery(following, "W")
+    assert following["end"] and following["onStrike"] is None
+    chase = delivery(following, 6)
+    assert chase["fielding"] == original["team"]
+    assert len(chase["bowling"]) == 1
+    assert delivery(delivery(chase, 6), 6)["margin"] == "5 wickets"
+    for _ in range(5):
+        chase = delivery(chase, "W")
+    assert chase["margin"] == "8 runs"
+
+
+def test_both_innings_upgrade_and_cycle_reset():
+    from score import restore_innings
+
+    for target in (None, 72):
+        s = start(5, 410, target)
+        events = ["wd", "nb", 4, 1, 0, "W", 3, 2, 6]
+        for event in events:
+            s = delivery(s, event)
+        legacy = {
+            k: s[k] for k in start() if k not in ("bowling", "standRuns", "standBalls")
+        }
+        restored = restore_innings(legacy, events)
+        assert restored == s
+        assert delivery(restored, 1) == delivery(s, 1)
+        assert sum(t["runs"] for t in restored["bowling"].values()) == s["runs"]
+        assert (restored["standRuns"], restored["standBalls"]) == (11, 3)
+    for _ in range(4):
+        s = delivery(s, "W")
+    reset = delivery(s, "nb")
+    assert reset["cycle"] == 6 and reset["seq"] == s["seq"] + 1
+    assert (reset["standRuns"], reset["standBalls"]) == (1, 0)
+    assert len(reset["bowling"]) == 1
+
+
+def test_tie_and_single_run_margin():
+    for runs, margin in ((3, "1 run"), (4, None)):
+        s = delivery(start(target=5), runs)
+        for _ in range(5):
+            s = delivery(s, "W")
+        assert s.get("margin") == margin
+        if not margin:
+            assert s["result"] == "Tie"
+
+
+def test_bucket_awards_exist_only_at_settlement():
+    s = start()
+    for event in ["wd", 6, 4, 0, 0, 0]:
+        s = delivery(s, event)
+        assert s["awards"] is None
+    s = delivery(s, "W")
+    assert s["awards"] == {"0-5": 0, "6-10": 3, "11+": 10}
+    assert delivery(s, "nb")["awards"] is None

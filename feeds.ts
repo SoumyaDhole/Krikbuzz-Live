@@ -1,10 +1,31 @@
 export type Ball = {
-  batting?: Record<string, { runs: number; balls: number; out: boolean }>;
+  batting?: Record<
+    string,
+    {
+      runs: number;
+      balls: number;
+      fours?: number;
+      sixes?: number;
+      out: boolean;
+    }
+  >;
+  bowling?: Record<string, { runs: number; balls: number; wickets: number }>;
+  onStrike?: string;
+  nonStriker?: string;
+  fielding?: string;
+  nextBowler?: string;
+  bowler?: string;
+  margin?: string;
+  standRuns?: number;
+  standBalls?: number;
+  at: string;
   seq: number;
   cycle: number;
   innings: number;
   over: number;
   started: boolean;
+  overRuns: number;
+  awards?: Record<string, number> | null;
   end: boolean;
   result?: string;
   team: string;
@@ -29,4 +50,27 @@ export function next(s: Ball) {
 export function append<T extends { seq: number }>(list: T[], b: T) {
   if (list.length && b.seq <= list[list.length - 1].seq) return list;
   return [...list.slice(-29), b];
+}
+
+export function chase(s: Ball) {
+  if (!s.target || s.end) return "";
+  const remaining = 30 - s.legal;
+  const needed = s.target - s.runs;
+  return `Need ${needed} from ${remaining} ${remaining === 1 ? "ball" : "balls"} / Required rate ${((needed * 6) / remaining).toFixed(2)}`;
+}
+
+export function receipt(b: Ball, bucket: string) {
+  const score = b.awards?.[bucket];
+  if (score !== undefined) return `${b.overRuns} runs / +${score} pts`;
+  if (b.end && b.started) return "Over cut short / Unscored";
+  if (b.started) return `${b.overRuns} runs so far`;
+  return "Result unavailable";
+}
+
+export function commentaryText(ball: Ball, newest: Ball) {
+  if (ball.line) return ball.line;
+  const lag = Date.parse(newest.at) - Date.parse(ball.at);
+  const status =
+    lag > 12000 ? "AI commentary delayed" : "AI commentary pending";
+  return ball.player + " / " + status;
 }

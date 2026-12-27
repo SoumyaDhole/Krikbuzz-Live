@@ -75,7 +75,13 @@ async def test_locked_over_and_claims(demo):
     assert locked.value.status_code == 409
     for _ in range(14):
         await server.tick(True)
-    assert await server.pool.fetchval("select points from picks") in (0, 3, 10)
+    over_end = next(
+        e for e in sent if e["type"] == "ball" and e["over"] == 1 and e["complete"]
+    )
+    assert (
+        await server.pool.fetchval("select points from picks")
+        == over_end["awards"][body.bucket]
+    )
     assert [e["seq"] for e in sent if e["type"] == "ball"] == list(range(1, 16))
 
 
@@ -222,3 +228,34 @@ async def test_rollup_caps_parallel_requests_and_separates_days(demo, monkeypatc
     )
     with pytest.raises(HTTPException, match="Daily AI budget"):
         await server.ai.generate("ball", "test")
+
+
+async def test_upgrade_in_progress_innings(demo):
+    server, _, _ = demo
+    first = await server.tick(True)
+    legacy = {
+        k: first[k]
+        for k in server.start()
+        if k not in ("bowling", "standRuns", "standBalls")
+    }
+    legacy["end"] = False
+    legacy["batting"] = {}
+    await server.pool.execute("update matches set state=$1 where id='demo'", legacy)
+    second = await server.tick(True)
+    assert second["seq"] == 2
+    assert sum(t["runs"] for t in second["bowling"].values()) == second["runs"]
+    assert sum(t["balls"] for t in second["bowling"].values()) == second["legal"]
+    assert second["batting"] == server.delivery(first, second["event"])["batting"]
+    assert (await server.replay(0, 2))[0]["batting"] == first["batting"]
+
+
+async def test_first_card_in_chase(demo):
+    server, _, _ = demo
+    previous = await server.tick(True)
+    while not previous["end"]:
+        previous = await server.tick(True)
+    chase = await server.tick(True)
+    m = (await server.matches())[0]
+    assert m["firstCard"] == previous
+    assert m["seq"] == chase["seq"]
+    assert m["target"] == previous["runs"] + 1

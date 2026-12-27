@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { Ball, next, append } from "./feeds";
+import { commentaryText, receipt, chase, Ball, next, append } from "./feeds";
 import "./style.css";
 
 type Fan = { token: string; user: { name: string; id: number } };
@@ -19,6 +19,63 @@ const labels: Record<string, string> = {
   4: "Four",
   6: "Six",
 };
+function ReadAloud({ text, label }: { text: string; label: string }) {
+  const [speaking, setSpeaking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const active = useRef<SpeechSynthesisUtterance | null>(null);
+
+  function stop() {
+    if (!active.current) return;
+    active.current = null;
+    window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }
+  useEffect(
+    () => () => {
+      if (active.current) {
+        active.current = null;
+        window.speechSynthesis.cancel();
+      }
+    },
+    [],
+  );
+
+  if (!("speechSynthesis" in window) || !window.SpeechSynthesisUtterance)
+    return null;
+  function read() {
+    if (active.current) return stop();
+    setFailed(false);
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "en-IN";
+      const finish = (event: Event) => {
+        if (active.current !== utterance) return;
+        active.current = null;
+        setSpeaking(false);
+        setFailed(event.type === "error");
+      };
+      utterance.onend = finish;
+      utterance.onerror = finish;
+      active.current = utterance;
+      setSpeaking(true);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      active.current = null;
+      setSpeaking(false);
+      setFailed(true);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="read" onClick={read}>
+        {speaking ? "Stop reading" : label}
+      </button>
+      {failed && <span role="status">Speech unavailable on this browser.</span>}
+    </>
+  );
+}
+
 function App() {
   const [feed, setFeed] = useState<Ball[]>(() =>
     JSON.parse(localStorage.lastScore || "[]"),
@@ -89,7 +146,31 @@ function App() {
   const [pick, save] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const chat = useRef<HTMLDivElement>(null);
+  const [firstCard, rememberFirst] = useState<Ball | null>(() =>
+    JSON.parse(localStorage.firstCard || "null"),
+  );
+  const [showFirst, reviewFirst] = useState(false);
   const s = feed.at(-1);
+  const first =
+    s?.innings === 2 && s.cycle === firstCard?.cycle ? firstCard : null;
+  const previous = feed.find(
+    (b) => b.result && b.cycle === (s?.cycle ?? 0) - 1,
+  );
+  const card = showFirst && first ? first : s;
+  useEffect(() => {
+    if (s?.innings === 1) reviewFirst(false);
+    const finished = feed.find(
+      (b) => b.cycle === s?.cycle && b.innings === 1 && b.end,
+    );
+    if (finished) rememberFirst(finished);
+  }, [feed]);
+  useEffect(() => {
+    if (firstCard) localStorage.firstCard = JSON.stringify(firstCard);
+  }, [firstCard]);
+  const latestLine = feed
+    .slice()
+    .reverse()
+    .find((b) => b.line && b.cycle === s?.cycle && b.innings === s?.innings);
   async function request(url: string, data?: object) {
     const r = await fetch(url, {
       method: data ? "POST" : "GET",
@@ -143,6 +224,7 @@ function App() {
       try {
         const [m] = await request("/api/matches");
         if (closed) return;
+        if (m.firstCard) rememberFirst(m.firstCard);
         if (!cursor) {
           cursor = m.seq;
           setFeed(m.feed);
@@ -305,6 +387,22 @@ function App() {
   const chosen = pick.startsWith(key + " ")
     ? pick.split(" ")[1]
     : sessionStorage.getItem(key);
+  // A fan can have both a live pick and a settled one in the replay window.
+  const receipts = new Map<string, string>();
+  if (fan) {
+    for (const ball of feed.slice().reverse()) {
+      const id = [fan.user.id, ball.cycle, ball.innings, ball.over].join("/");
+      if (receipts.has(id)) continue;
+      const bucket = sessionStorage.getItem(id);
+      if (bucket) {
+        receipts.set(
+          id,
+          `Match ${ball.cycle}, innings ${ball.innings}, over ${ball.over} / Pick ${bucket} / ${receipt(ball, bucket)}`,
+        );
+        if (receipts.size === 2) break;
+      }
+    }
+  }
   const alert = error && <p role="alert">{error}</p>;
   return (
     <>
@@ -352,10 +450,7 @@ function App() {
         ) : (
           <>
             {status !== "Live" && (
-              <p>
-                Saved score at{" "}
-                {new Date((s as Ball & { at: string }).at).toLocaleString()}
-              </p>
+              <p>Saved score at {new Date(s.at).toLocaleString()}</p>
             )}
             <section className="hero">
               <div className="art" aria-hidden="true">
@@ -370,7 +465,10 @@ function App() {
               </small>
               <h2>
                 {s.team}{" "}
-                <span>vs {s.innings === 1 ? "Goa Tide" : "Pune Kites"}</span>
+                <span>
+                  vs{" "}
+                  {s.fielding ?? (s.innings === 1 ? "Goa Tide" : "Pune Kites")}
+                </span>
               </h2>
               <div className="score">
                 {s.runs}
@@ -380,7 +478,41 @@ function App() {
                 Innings {s.innings}　·　Run rate {s.rate.toFixed(2)}{" "}
                 {s.target ? "　·　Target " + s.target : ""}
               </div>
-              {s.result && <h2>{s.result}</h2>}
+              {previous && s.innings === 1 && (
+                <p>
+                  Match {previous.cycle} / {previous.result}
+                  {previous.margin && " by " + previous.margin}
+                </p>
+              )}
+              {s.result && (
+                <h2>
+                  {s.result}
+                  {s.margin && " by " + s.margin}
+                </h2>
+              )}
+              {s.end && !s.result && (
+                <h2>Innings break / Target {s.runs + 1}</h2>
+              )}
+              {!s.end && !!s.target && <h2>{chase(s)}</h2>}
+              {s.onStrike && (
+                <div className="pair">
+                  <span>
+                    On strike <strong>{s.onStrike}</strong>
+                  </span>
+                  <span>
+                    Non-striker <strong>{s.nonStriker}</strong>
+                  </span>
+                  <span>
+                    Bowling <strong>{s.nextBowler}</strong>
+                  </span>
+                  <span>
+                    Partnership{" "}
+                    <strong>
+                      {s.standRuns} ({s.standBalls})
+                    </strong>
+                  </span>
+                </div>
+              )}
               <div className="strip">
                 Over {s.over}{" "}
                 {feed
@@ -420,6 +552,15 @@ function App() {
                     role="region"
                     tabIndex={0}
                   >
+                    {latestLine?.line && (
+                      <div className="listen">
+                        AI commentary / #{latestLine.seq}
+                        <ReadAloud
+                          label="Read latest line"
+                          text={latestLine.line}
+                        />
+                      </div>
+                    )}
                     {feed
                       .slice()
                       .reverse()
@@ -431,9 +572,7 @@ function App() {
                           <b data-ball={b.event}>{b.event}</b>
                           <div>
                             <strong>{labels[b.event]}</strong>
-                            <p>
-                              {b.line || b.player + " · AI commentary pending"}
-                            </p>
+                            <p>{commentaryText(b, s)}</p>
                           </div>
                           <span>
                             {b.runs}/{b.wickets}
@@ -461,13 +600,20 @@ function App() {
                     ) : (
                       <div className="ask">
                         <h2>Ask the match</h2>
-                        <p>Try a question about the current game.</p>
+                        <p>
+                          Ask about the live match. Player stats come from the
+                          current innings scorecard.
+                        </p>
                         {[
                           "Score",
                           "Top scorer",
                           "Last ball",
                           "Run rate",
                           "Wickets",
+                          ...(s.onStrike ? ["Partnership"] : []),
+                          ...[s.player, s.bowler]
+                            .filter(Boolean)
+                            .map((name) => name + " stats"),
                         ].map((q) => (
                           <button
                             disabled={busy}
@@ -503,6 +649,9 @@ function App() {
                           </button>
                         )}
                         <p role="status">{answer}</p>
+                        {answer && (
+                          <ReadAloud text={answer} label="Read answer aloud" />
+                        )}
                       </div>
                     )}
                     <form onSubmit={submit} key={tab}>
@@ -527,13 +676,13 @@ function App() {
               <aside>
                 <article className="card">
                   <small>
-                    NEXT OVER　/　{innings}.{over}
+                    Match {cycle} / Innings {innings}
                   </small>
-                  <h2>Predict the runs</h2>
+                  <h2>Predict runs in over {over}</h2>
                   <p>
                     {chosen
                       ? "Locked in · " + chosen
-                      : "Choose before the first delivery."}
+                      : "Pick total runs including extras. A wide or no-ball also locks the over."}
                   </p>
                   <div className="buckets">
                     {["0-5", "6-10", "11+"].map((bucket) => (
@@ -560,34 +709,109 @@ function App() {
                     ))}
                   </div>
                   <p>Exact +10 pts　·　Adjacent +3 pts</p>
+                  {receipts.size > 0 && (
+                    <section aria-label="Your recent predictions">
+                      <h3>Your recent picks</h3>
+                      {Array.from(receipts, ([id, message]) => (
+                        <p key={id}>{message}</p>
+                      ))}
+                    </section>
+                  )}
                 </article>
-                {s.batting && (
+                {card?.batting && (
                   <article className="card">
+                    {first?.batting && (
+                      <button
+                        aria-pressed={showFirst}
+                        onClick={() => reviewFirst(!showFirst)}
+                      >
+                        {showFirst
+                          ? "Back to chase"
+                          : "First innings scorecard"}
+                      </button>
+                    )}
                     <h2>Batting</h2>
                     <table className="batters">
                       <caption>
-                        {s.team} / Innings {s.innings}
+                        {card.team} {card.runs}/{card.wickets} / Innings{" "}
+                        {card.innings}
                       </caption>
                       <thead>
                         <tr>
                           <th scope="col">Player</th>
-                          <th scope="col">Runs</th>
-                          <th scope="col">Balls</th>
+                          <th scope="col">R</th>
+                          <th scope="col">B</th>
+                          <th scope="col">4s</th>
+                          <th scope="col">6s</th>
+                          <th scope="col" aria-label="Strike rate">
+                            SR
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
-                        {Object.entries(s.batting).map(([name, t]) => (
+                        {Object.entries(card.batting).map(([name, t]) => (
                           <tr key={name}>
                             <th scope="row">
                               {name}
-                              {t.out ? " (out)" : ""}
+                              {t.out
+                                ? " (out)"
+                                : name === card.onStrike
+                                  ? " *"
+                                  : ""}
                             </th>
                             <td>{t.runs}</td>
                             <td>{t.balls}</td>
+                            <td>{t.fours ?? "-"}</td>
+                            <td>{t.sixes ?? "-"}</td>
+                            <td>
+                              {t.balls
+                                ? ((100 * t.runs) / t.balls).toFixed(1)
+                                : "-"}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
+                    {card.bowling && (
+                      <>
+                        <h2>Bowling</h2>
+                        <table className="batters">
+                          <caption>
+                            {card.fielding} / Innings {card.innings}
+                          </caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">Player</th>
+                              <th scope="col">Ov</th>
+                              <th scope="col">R</th>
+                              <th scope="col">W</th>
+                              <th scope="col">Econ</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {Object.entries(card.bowling).map(([name, t]) => (
+                              <tr key={name}>
+                                <th scope="row">{name}</th>
+                                <td>
+                                  {Math.floor(t.balls / 6)}.{t.balls % 6}
+                                </td>
+                                <td>{t.runs}</td>
+                                <td>{t.wickets}</td>
+                                <td>
+                                  {t.balls
+                                    ? ((6 * t.runs) / t.balls).toFixed(2)
+                                    : "-"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </>
+                    )}
+                    <p>
+                      Overs show completed overs and balls. 2.4 means two overs
+                      plus four legal balls.
+                    </p>
                   </article>
                 )}
                 <article className="card">
