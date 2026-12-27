@@ -73,3 +73,9 @@ Start with the public game. Explain the difference between the current over and 
 Use the Round 12 build for the next steps. Open Over by over with Enter. Subtract consecutive totals and verify the difference against the over receipt. In the controlled chase the first innings finished at 30/0. The second side had 2/0 after two singles, so 31 minus 2 gives 29 runs and 30 minus 2 gives 28 legal balls. Ask Chase and explain the required rate of 6.21. Extras and Boundaries come from the same snapshot. Contrast those calculations with Score, where the model selects a supported tool before the server formats the answer.
 
 Explain why simulation needs a fresh draw while historical reconstruction uses the exact committed event. Demonstrate the standings test by suppressing the award, observing one repair read, then delivering an older board after a newer one. Distinguish the temporary single-worker test harness from the deployed Redis service. Review each change yourself and report which work Codex generated. The entrant alone submits and completes the personal walkthrough.
+
+## Round 13 / live delivery recovery
+
+Show the public score advancing, then disconnect the browser for several deliveries. Point out the saved timestamp. Restore connectivity and check that the newest commentary rows are consecutive. Explain why a chat arriving over the same connection cannot prove the score is current.
+
+For the candidate, run the silent socket case in client.spec.ts with a preview server. Pause on the chat message at eight seconds. Show the saved score after twelve seconds and the second subscription with the same cursor. The next snapshot adds two deliveries. Show the replay cursor and check the first three rows in reverse chronological order. Explain how the server rejects late picks during a disconnect.

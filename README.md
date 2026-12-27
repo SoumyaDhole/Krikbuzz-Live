@@ -122,3 +122,7 @@ Open Fan chat after reconnecting to refresh the last 40 approved messages. In As
 Open **Over by over** above the batting table for the runs and wickets in each over and the total after it. A partial row shows legal balls out of six. Archived innings recorded before this feature can lack the breakdown. In Ask AI, try Extras, Boundaries and, during a chase, Chase. Scorecard replies use committed figures. Sign in before choosing an upcoming range. Leaderboard movement compares the latest two top-50 updates for the same match. An unfinished over has no award.
 
 This build is on [round12-fair-play](https://github.com/SoumyaDhole/Krikbuzz-Live/tree/round12-fair-play). The [release report](REPORT.md) identifies the public version and the [verification record](TEST_MATRIX.md) describes the preview. The candidate needs the client and server together. It uses the existing database revision.
+
+## Round 13 preview
+
+On [the preview branch](https://github.com/SoumyaDhole/Krikbuzz-Live/tree/round13-stalled-feed), a twelve-second gap in score deliveries changes Live to Reconnecting even when fan messages keep arriving. The saved score shows the last delivery time. Predictions pause while the client checks the missing sequence. Live returns after a new delivery or a successful catch-up following that stall. See [browser verification](TEST_MATRIX.md).
