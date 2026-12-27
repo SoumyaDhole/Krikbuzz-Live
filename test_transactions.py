@@ -241,17 +241,36 @@ async def test_upgrade_in_progress_innings(demo):
     legacy = {
         k: first[k]
         for k in server.start()
-        if k not in ("falls", "wides", "noBalls", "freeHit")
+        if k not in ("partnerships", "falls", "wides", "noBalls", "freeHit")
     }
     legacy["end"] = False
     await server.pool.execute("update matches set state=$1 where id='demo'", legacy)
     second = await server.tick(True)
     assert second["seq"] == 2
+    assert second["partnerships"] == server.delivery(first, second["event"])["partnerships"]
     assert second["falls"] == server.delivery(first, second["event"])["falls"]
     assert sum(t["runs"] for t in second["bowling"].values()) == second["runs"]
     assert sum(t["balls"] for t in second["bowling"].values()) == second["legal"]
     assert second["batting"] == server.delivery(first, second["event"])["batting"]
     assert (await server.replay(0, 2))[0]["batting"] == first["batting"]
+
+
+async def test_upgrade_round_three_stand_without_rewriting_history(demo, monkeypatch):
+    server, fan, _ = demo
+    stream = iter(["wd", 1, "W", 4])
+    monkeypatch.setattr(server, "draw", lambda last: next(stream))
+    for _ in range(3):
+        state = await server.tick(True)
+    legacy = state.copy()
+    del legacy["partnerships"]
+    del legacy["overEnds"]
+    await server.pool.execute("update matches set state=$1 where id='demo'", legacy)
+    await server.pool.execute("update balls set data=$1 where seq=3", legacy)
+    after = await server.tick(True)
+    assert after["partnerships"] == server.delivery(state, 4)["partnerships"]
+    assert "partnerships" not in (await server.replay(2, 3))[0]
+    answer = await server.ask(server.Question(question="Best partnership"), fan)
+    assert "Best partnership: 4 runs" in answer["answer"]
 
 
 async def test_first_card_in_chase(demo):

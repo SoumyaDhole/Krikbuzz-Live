@@ -295,6 +295,10 @@ test("compact scorecard exposes extras, a free hit and wicket history", async ({
       noBalls: 1,
       freeHit: true,
       falls: [{ player: "Arin", runs: 8, overs: "0.2" }],
+      partnerships: [
+        { pair: ["Arin", "Dev"], runs: 8, balls: 2, out: "Arin", bowler: "Niko" },
+        { pair: ["Dev", "Ravi"], runs: 1, balls: 6 },
+      ],
     };
     await route.fulfill({ json: [{ ...match, feed: [snapshot] }] });
   });
@@ -309,6 +313,14 @@ test("compact scorecard exposes extras, a free hit and wicket history", async ({
   await expect(overs.last()).toContainText("1 R / 0 W");
   await expect(overs.last().locator("strong")).toHaveText("9/1");
   expect(await page.locator(".overs").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.locator(".partnerships summary").press("Enter");
+  const pairs = page.locator(".partnerships li");
+  await expect(pairs).toHaveCount(2);
+  await expect(pairs.first()).toContainText("Arin & Dev");
+  await expect(pairs.first()).toContainText("Bowler Niko");
+  await expect(pairs.first()).toContainText("8 (2)");
+  await expect(pairs.last()).toContainText("At the crease");
+  await expect(pairs.last()).toContainText("1 (6)");
   await expect(page.getByText(/Extras 2/)).toBeVisible();
   await page.getByText(/Fall of wickets/).press("Enter");
   const falls = page.locator("details").filter({ hasText: "Fall of wickets" });

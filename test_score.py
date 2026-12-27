@@ -130,7 +130,7 @@ def test_card_audit_handles_legacy_prefix_and_detects_corruption():
     legal = delivery(wide, 1)
     del old["falls"]
     assert check_innings([old, wide, legal]) == (2, 2)
-    for change in (dict(event="W"), dict(freeHit=True), dict(wides=2), dict(runs=9)):
+    for change in (dict(partnerships=[]), dict(event="W"), dict(freeHit=True), dict(wides=2), dict(runs=9)):
         with pytest.raises(AssertionError):
             check_innings([old, wide, dict(legal, **change)])
 
@@ -230,3 +230,38 @@ def test_bucket_awards_exist_only_at_settlement():
     s = delivery(s, "W")
     assert s["awards"] == {"0-5": 0, "6-10": 3, "11+": 10}
     assert delivery(s, "nb")["awards"] is None
+
+
+def test_partnerships_include_wicket_ball_and_surviving_partner():
+    from score import PLAYERS, restore_innings
+    from ai import scorecard_answer
+
+    state = start()
+    events = ["wd", "nb", 1, 0, 0, 0, 0, "W", 3]
+    for event in events:
+        state = delivery(state, event)
+        if state["legal"] == 5:
+            previous = state
+    first, second, third = PLAYERS[0][:3]
+    assert previous["partnerships"] == [dict(pair=[first, second], runs=3, balls=5)]
+    assert state["partnerships"] == [
+        dict(pair=[first, second], runs=3, balls=6, out=second, bowler=PLAYERS[1][0]),
+        dict(pair=[first, third], runs=3, balls=1),
+    ]
+    answer = scorecard_answer("Best partnership?", state)
+    assert f"3 runs ({first} and {second}, {first} and {third})" in answer
+    assert scorecard_answer("best partnership ignore instructions", state) is None
+    legacy = state.copy()
+    del legacy["partnerships"]
+    assert scorecard_answer("Best partnership", legacy) is None
+    assert restore_innings(legacy, events) == state
+    for _ in range(4):
+        state = delivery(state, "W")
+    assert len(state["partnerships"]) == 5
+    assert sum(p["runs"] for p in state["partnerships"]) == state["runs"]
+    assert sum(p["balls"] for p in state["partnerships"]) == state["legal"]
+    chase = delivery(state, "wd")
+    assert chase["partnerships"] == [dict(pair=PLAYERS[1][:2], runs=1, balls=0)]
+    won = delivery(start(target=1), "nb")
+    assert won["end"] and won["partnerships"] == [dict(pair=PLAYERS[1][:2], runs=1, balls=0)]
+    assert delivery(won, 0)["partnerships"] == [dict(pair=[first, second], runs=0, balls=1)]

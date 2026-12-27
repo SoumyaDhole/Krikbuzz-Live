@@ -32,6 +32,7 @@ def start(cycle=1, seq=0, target=None):
         freeHit=False,
         standRuns=0,
         standBalls=0,
+        partnerships=[],
         runs=0,
         wickets=0,
         legal=0,
@@ -76,6 +77,7 @@ def delivery(last, event):
     # Each of the five overs has a distinct bowler from the fielding six.
     fielding = PLAYERS[2 - s["innings"]]
     a, b = s["striker"], s["partner"]
+    stand_index = s["wickets"]
     extra = int(event in ("wd", "nb"))
     bat = event if isinstance(event, int) else 0
     wicket = event == "W"
@@ -119,8 +121,18 @@ def delivery(last, event):
     s["batting"] = record_batter(s.get("batting", {}), s)
     bowler = fielding[s["over"] - 1]
     s["bowling"] = record_bowler(s["bowling"], bowler, s)
-    s["standRuns"] = 0 if wicket else s["standRuns"] + total
-    s["standBalls"] = 0 if wicket else s["standBalls"] + int(not extra)
+    # The wicket ball belongs to the departing pair, even on the last ball
+    # of an over. Capture both names before replacement and strike rotation.
+    stand = dict(
+        pair=[batting[min(a, b)], batting[max(a, b)]],
+        runs=s["standRuns"] + total,
+        balls=s["standBalls"] + int(not extra),
+    )
+    if wicket:
+        stand.update(out=s["player"], bowler=bowler)
+    s["partnerships"] = [*s["partnerships"][:stand_index], stand]
+    s["standRuns"] = 0 if wicket else stand["runs"]
+    s["standBalls"] = 0 if wicket else stand["balls"]
     s.update(bowler=bowler, fielding=TEAMS[2 - s["innings"]])
     if wicket:
         a = s["wickets"] + 1

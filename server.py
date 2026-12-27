@@ -71,7 +71,7 @@ async def tick(force=False):
         )
         if not old:
             return
-        if "falls" not in old and not old.get("end"):
+        if "partnerships" not in old and not old.get("end"):
             # Upgrade only the current innings under the existing match lock.
             rows = await db.fetch(
                 "select data from balls where match='demo' and cycle=$1 and data->>'innings'=$2 order by seq",

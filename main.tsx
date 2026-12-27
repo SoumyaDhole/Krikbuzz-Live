@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  battingRows,
   mergeChat,
   updateStandings,
   Standings,
@@ -127,6 +128,27 @@ function Scorecard({ card }: { card: Ball }) {
   return (
     <>
       <OverBreakdown card={card} />
+      {!!card.partnerships?.length && (
+        <details className="partnerships">
+          <summary>Partnerships / {card.team}</summary>
+          <small>Runs include extras · Balls count legal deliveries</small>
+          <ol>
+            {card.partnerships.map((stand, i) => (
+              <li key={i}>
+                <span>
+                  {stand.pair.join(" & ")}
+                  <small>
+                    {stand.out
+                      ? <>{stand.out} out · Bowler {stand.bowler}</>
+                      : card.end ? "Unbroken" : "At the crease"}
+                  </small>
+                </span>
+                <strong>{stand.runs} ({stand.balls})</strong>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       <h2>Batting</h2>
       <table className="batters">
         <caption>
@@ -145,7 +167,7 @@ function Scorecard({ card }: { card: Ball }) {
           </tr>
         </thead>
         <tbody>
-          {Object.entries(card.batting).map(([name, t]) => (
+          {battingRows(card).map(([name, t]) => (
             <tr key={name}>
               <th scope="row">
                 {name}
@@ -994,6 +1016,7 @@ function App() {
                           ...(s.target ? ["Chase"] : []),
                           ...(finishedCycle ? ["Last match result"] : []),
                           ...(s.onStrike ? ["Partnership"] : []),
+                          ...(s.partnerships?.length ? ["Best partnership"] : []),
                           ...[s.player, s.bowler]
                             .filter(Boolean)
                             .map((name) => name + " stats"),

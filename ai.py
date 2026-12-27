@@ -98,6 +98,15 @@ async def moderate(body):
 def scorecard_answer(question, state):
     """Exact scorecard lookups use the committed snapshot without inference."""
     q = question.casefold().strip(" ?!.")
+    if q in ("best partnership", "highest partnership", "biggest partnership"):
+        stands = state.get("partnerships")
+        if stands:
+            best = max(stand["runs"] for stand in stands)
+            pairs = [" and ".join(stand["pair"]) for stand in stands if stand["runs"] == best]
+            return (
+                f"{state['team']} innings {state['innings']} / "
+                f"Best partnership: {best} runs ({', '.join(pairs)})."
+            )
     if q in ("partnership", "current partnership", "what is the partnership"):
         if state.get("onStrike"):
             return (
@@ -128,7 +137,14 @@ def scorecard_answer(question, state):
                 f"{state['team']} need {needed} from {remaining} legal balls. "
                 f"Required rate: {6 * needed / remaining:.2f}."
             )
-    for name, t in state.get("batting", {}).items():
+    batting = state.get("batting", {}).copy()
+    for stand in state.get("partnerships", []):
+        for partner in stand["pair"]:
+            batting.setdefault(partner, dict(runs=0, balls=0))
+    for partner in (state.get("onStrike"), state.get("nonStriker")):
+        if partner:
+            batting.setdefault(partner, dict(runs=0, balls=0))
+    for name, t in batting.items():
         if q in (
             f"{name.casefold()} stats",
             f"how many runs has {name.casefold()} scored",
@@ -196,7 +212,7 @@ async def ask(question, s, balls):
         "score": f"{s['team']} {s['runs']}/{s['wickets']} in {s['overs']} overs.",
         "last": f"{s['player']}: {EVENTS[str(s['event'])]}.",
         "rate": f"Run rate: {s['rate']}.",
-        "wickets": f"{s['wickets']} wickets down.",
+        "wickets": f"{s['wickets']} wicket{'' if s['wickets'] == 1 else 's'} down.",
     }[intent]
 
 

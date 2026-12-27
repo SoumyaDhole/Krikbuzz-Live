@@ -124,7 +124,12 @@ async def test_authenticated_snapshot_api(monkeypatch):
         assert r.json() == {
             "answer": "Scorecard / " + ai.scorecard_answer(data["question"], snapshot)
         }
-        for q, expected in [("Extras", "Extras: 0"), ("Boundaries", "fours 1, sixes 0")]:
+        for q, expected in [
+            ("Extras", "Extras: 0"),
+            ("Boundaries", "fours 1, sixes 0"),
+            ("Best partnership", "Best partnership: 4 runs"),
+            (snapshot["nonStriker"] + " stats", "0 runs from 0 legal balls"),
+        ]:
             answer = (await client.post(url, json={"question": q})).json()["answer"]
             assert answer.startswith("Scorecard / ") and expected in answer
         previous = {"question": "Who won the last match?"}

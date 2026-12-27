@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { overProgress } from "./feeds";
+import { battingRows, overProgress } from "./feeds";
 
 test("over strip distinguishes a completed over from an opening extra", () => {
   const ball = { legal: 6, over: 1, started: false } as Ball;
@@ -103,4 +103,17 @@ test("chat keeps approved replies through a stale reconnect and duplicate echo",
   const ack = { id: 41 };
   const merged = mergeChat(mergeChat([ack], log), [ack]);
   expect(merged).toEqual([...log.slice(1), ack]);
+});
+
+test("unfaced partners appear once in entry order without changing the replay", () => {
+  const ball = {
+    batting: { Arin: { runs: 1, balls: 1, out: true } },
+    partnerships: [{ pair: ["Arin", "Dev"], runs: 1, balls: 2 }],
+    onStrike: "Ravi",
+    nonStriker: "Dev",
+  } as Ball;
+  const rows = battingRows(ball);
+  expect(rows.map(([name]) => name)).toEqual(["Arin", "Dev", "Ravi"]);
+  expect(rows[1][1]).toMatchObject({ runs: 0, balls: 0, out: false });
+  expect(Object.keys(ball.batting!)).toEqual(["Arin"]);
 });

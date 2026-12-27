@@ -568,18 +568,18 @@ main > [role="alert"] {
   padding-inline: 8px;
   color: #084935;
 }
-.overs summary {
+:is(.overs, .partnerships) summary {
   color: #09614b;
   padding: 12px 0;
   font-weight: bold;
   cursor: pointer;
 }
-.overs ol {
+:is(.overs, .partnerships) ol {
   list-style: none;
   padding: 0;
   margin: 0;
 }
-.overs li {
+:is(.overs, .partnerships) li {
   display: flex;
   justify-content: space-between;
   gap: 4px;
@@ -591,6 +591,12 @@ main > [role="alert"] {
 .archive {
   border-bottom: 1px solid #dae4df;
   margin-bottom: 14px;
+}
+.partnerships li small {
+  display: block;
+  margin-top: 3px;
+  color: #425d59;
+  font-size: 13px;
 }
 .archive summary {
   cursor: pointer;

@@ -11,12 +11,28 @@ def check_innings(events):
     falls = []
     over_ends = []
     checked = 0
+    stands = []
     for ball in events:
         event = ball["event"]
         wides += event == "wd"
         no_balls += event == "nb"
         legal += event not in ("wd", "nb")
         runs += ball["bat"] + int(event in ("wd", "nb"))
+        if len(stands) == len(falls):
+            stands.append(dict(runs=0, balls=0))
+        stands[-1]["runs"] += ball["bat"] + int(event in ("wd", "nb"))
+        stands[-1]["balls"] += int(event not in ("wd", "nb"))
+        if "partnerships" in ball:
+            actual = ball["partnerships"]
+            assert len(actual) == len(stands), ball["seq"]
+            assert all(
+                (p["runs"], p["balls"]) == (t["runs"], t["balls"])
+                for p, t in zip(actual, stands)
+            ), ball["seq"]
+            assert ball["player"] in actual[-1]["pair"], ball["seq"]
+            if event == "W":
+                assert actual[-1].get("out") == ball["player"], ball["seq"]
+                assert actual[-1].get("bowler") == ball["bowler"], ball["seq"]
         if event == "W":
             falls.append(dict(player=ball["player"], runs=runs, overs=f"{legal // 6}.{legal % 6}"))
         if event not in ("wd", "nb") and legal % 6 == 0:

@@ -1,4 +1,11 @@
 export type Ball = {
+  partnerships?: {
+    pair: [string, string];
+    runs: number;
+    balls: number;
+    out?: string;
+    bowler?: string;
+  }[];
   batting?: Record<
     string,
     {
@@ -45,6 +52,19 @@ export type Ball = {
   line?: string;
   added: number;
 };
+export function battingRows(card: Ball) {
+  const figures = card.batting ?? {};
+  // Include partners who never faced a ball, in order of entry.
+  const names = new Set(card.partnerships?.flatMap((stand) => stand.pair));
+  for (const name of [...Object.keys(figures), card.onStrike, card.nonStriker]) {
+    if (name) names.add(name);
+  }
+  return Array.from(names, (name) => [
+    name,
+    figures[name] ?? { runs: 0, balls: 0, fours: 0, sixes: 0, out: false },
+  ] as const);
+}
+
 type Leader = { id: number; name: string; points: number };
 export type Standings = {
   cycle: number;

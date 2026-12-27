@@ -1,4 +1,4 @@
-const bucket = "krik-live-v4";
+const bucket = "krik-live-v5";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     (async () => {
