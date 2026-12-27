@@ -1,5 +1,40 @@
 import { test, expect } from "@playwright/test";
 const url = process.env.LIVE_URL!;
+test("socket awards beat stale standings and chat repairs the subscription gap", async ({ page }) => {
+  await page.setViewportSize({ width: 380, height: 780 });
+  const [match] = await (await page.request.get(url + "/api/matches")).json();
+  const missed = { id: 501, name: "Test fan", text: "Before subscription" };
+  const live = { ...missed, id: 502, text: "After subscription", type: "chat" };
+  let reads = 0;
+  await page.route("**/api/matches", (route) =>
+    route.fulfill({ json: [{ ...match, chat: ++reads === 1 ? [] : [missed, live] }] }),
+  );
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/leaderboard", async (route) => {
+    await pending;
+    await route.fulfill({ json: [{ id: 1, name: "Old", points: 3 }] });
+  });
+  let publish!: (event: object) => void;
+  await page.routeWebSocket("**/ws?*", (socket) => {
+    publish = (event) => socket.send(JSON.stringify(event));
+  });
+  const loading = page.waitForRequest("**/leaderboard");
+  await page.goto(url);
+  await loading;
+  await expect(page.locator(".online")).toBeVisible();
+  publish({ type: "leaderboard", cycle: match.cycle, leaders: [{ id: 1, name: "New", points: 10 }] });
+  publish(live);
+  await expect(page.locator(".rank")).toContainText("10 pts");
+  const loaded = page.waitForResponse("**/leaderboard");
+  release();
+  await loaded;
+  await page.getByRole("button", { name: "Fan chat" }).click();
+  await expect(page.locator(".chat p")).toHaveCount(2);
+  await expect(page.locator(".chat p").first()).toContainText(missed.text);
+  await expect(page.locator(".chat p").last()).toContainText(live.text);
+  await expect(page.locator(".rank")).toContainText("10 pts");
+});
 test("missed commentary recovers while the socket stays open", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   await page.routeWebSocket("**/ws?*", () => {});
@@ -177,6 +212,8 @@ test("compact scorecard exposes extras, a free hit and wicket history", async ({
   });
   await page.goto(url);
   await expect(page.locator(".strip")).toContainText("Free hit next");
+  await expect(page.locator(".strip")).toContainText("2 of 6 legal balls");
+  await expect(page.getByText(/0.2 ov = 0 full overs/)).toBeVisible();
   await expect(page.getByText(/Extras 2/)).toBeVisible();
   await page.getByText(/Fall of wickets/).press("Enter");
   const falls = page.locator("details").filter({ hasText: "Fall of wickets" });

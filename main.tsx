@@ -8,6 +8,7 @@ import {
   pickHistory,
   Prediction,
   chase,
+  overProgress,
   Ball,
   next,
   append,
@@ -244,6 +245,7 @@ function App() {
   );
   const [messages, setMessages] = useState<Message[]>([]);
   const [leaders, setLeaders] = useState<Rank[]>([]);
+  const boardVersion = useRef(0);
   const [status, connect] = useState("Connecting");
   const [fan, sign] = useState<Fan | null>(() =>
     JSON.parse(sessionStorage.fan || "null"),
@@ -397,6 +399,7 @@ function App() {
     let closed = false,
       ws: WebSocket,
       retry: number,
+      loading = false,
       cursor = 0,
       delay = 500;
     const offline = () => {
@@ -406,7 +409,7 @@ function App() {
     window.addEventListener("offline", offline);
     window.addEventListener("online", resume);
     function resume() {
-      if (!ws || ws.readyState >= 2) {
+      if (!loading && (!ws || ws.readyState === WebSocket.CLOSED)) {
         clearTimeout(retry);
         start();
       }
@@ -418,6 +421,7 @@ function App() {
       delay = Math.min(8000, delay * 2);
     };
     async function start() {
+      loading = true;
       try {
         const [m] = await request("/api/matches");
         if (closed) return;
@@ -449,8 +453,6 @@ function App() {
           );
         }
         setMessages((old) => mergeChat(old, m.chat));
-        setLeaders(await request(path + "leaderboard"));
-        if (closed) return;
         ws = new WebSocket(
           "wss://" + location.host + "/ws?matchId=demo&since=" + cursor,
         );
@@ -493,11 +495,15 @@ function App() {
               old.map((b) => (b.seq === e.seq ? { ...b, line: e.line } : b)),
             );
           else if (e.type === "chat") setMessages((old) => mergeChat(old, [e]));
-          else if (e.type === "leaderboard" && e.cycle === m.cycle)
+          else if (e.type === "leaderboard" && e.cycle === m.cycle) {
+            boardVersion.current++;
             setLeaders(e.leaders);
+          }
         };
       } catch {
         again();
+      } finally {
+        loading = false;
       }
     }
     start();
@@ -512,6 +518,41 @@ function App() {
   useEffect(() => {
     if (feed.length) localStorage.lastScore = JSON.stringify(feed);
   }, [feed]);
+  useEffect(() => {
+    if (tab !== tabs[1] || status !== "Live") return;
+    // Chat has no delivery cursor. Close the snapshot-to-subscription gap
+    // when the fan opens chat or reconnects with it visible.
+    const controller = new AbortController();
+    fetch("/api/matches", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        const [match] = await response.json();
+        if (!controller.signal.aborted)
+          setMessages((old) => mergeChat(old, match.chat));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          warn("Chat history unavailable. Reopen Fan chat to retry.");
+      });
+    return () => controller.abort();
+  }, [tab, status]);
+  useEffect(() => {
+    if (status !== "Live" || !s) return;
+    // A live award supersedes an older HTTP snapshot, even in the same match.
+    const version = boardVersion.current;
+    let active = true;
+    request(path + "leaderboard")
+      .then((rows) => {
+        if (active && version === boardVersion.current) setLeaders(rows);
+      })
+      .catch(() => {
+        if (active && version === boardVersion.current)
+          warn("Standings unavailable. The next completed over refreshes them.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [status, s?.cycle]);
   useEffect(() => {
     if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
   }, [messages, tab]);
@@ -763,7 +804,7 @@ function App() {
                 </div>
               )}
               <div className="strip">
-                Over {s.over} · {s.overRuns} runs{" "}
+                {overProgress(s)} · {s.overRuns} runs{" "}
                 {s.freeHit && <strong role="status">Free hit next</strong>}
                 {feed
                   .filter(
@@ -870,6 +911,7 @@ function App() {
                           "Last ball",
                           "Run rate",
                           "Wickets",
+                          ...(finishedCycle ? ["Last match result"] : []),
                           ...(s.onStrike ? ["Partnership"] : []),
                           ...[s.player, s.bowler]
                             .filter(Boolean)
@@ -953,8 +995,9 @@ function App() {
                       : s.started
                         ? "In play: over " + s.over
                         : "Completed: over " + s.over}
-                    . Picks close on the first delivery, including wides and
-                    no-balls.
+                    . {s.overs} ov = {Math.floor(s.legal / 6)} full{" "}
+                    {s.legal >= 6 && s.legal < 12 ? "over" : "overs"} +{" "}
+                    {s.legal % 6} legal {s.legal % 6 === 1 ? "ball" : "balls"}.
                   </p>
                   {fan && pickError && (
                     <button onClick={() => syncPicks((n) => n + 1)}>
@@ -964,7 +1007,7 @@ function App() {
                   <p>
                     {chosen
                       ? "Locked in · " + chosen
-                      : "Choose the total including extras."}
+                      : "Include extras. Picks close on the first delivery, even a wide or no-ball."}
                   </p>
                   <div className="buckets">
                     {["0-5", "6-10", "11+"].map((bucket) => (
@@ -1002,7 +1045,7 @@ function App() {
                       </button>
                     ))}
                   </div>
-                  <p>Exact +10 pts　·　Adjacent +3 pts</p>
+                  <p>Correct +10 pts · Adjacent +3 pts · Otherwise 0</p>
                   {receipts.size > 0 && (
                     <section
                       aria-label="Your recent predictions"

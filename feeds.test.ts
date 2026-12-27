@@ -1,4 +1,12 @@
 import { test, expect } from "vitest";
+import { overProgress } from "./feeds";
+
+test("over strip distinguishes a completed over from an opening extra", () => {
+  const ball = { legal: 6, over: 1, started: false } as Ball;
+  expect(overProgress(ball)).toBe("Over 1 · 6 of 6 legal balls");
+  expect(overProgress({ ...ball, started: true, over: 2 })).toBe("Over 2 · 0 of 6 legal balls");
+  expect(overProgress({ ...ball, legal: 10, started: true, over: 2 })).toBe("Over 2 · 4 of 6 legal balls");
+});
 import { commentaryText, receipt, chase, append, next, Ball, restoreLines } from "./feeds";
 
 test("delayed snapshot repairs only missing commentary across a match boundary", () => {

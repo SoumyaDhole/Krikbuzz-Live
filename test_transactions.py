@@ -269,6 +269,8 @@ async def test_private_picks_and_completed_results(demo):
     assert response.headers["Cache-Control"] == "private, no-store"
     assert (await server.my_picks(response, fan))[0]["points"] is None
     assert await server.results() == []
+    question = server.Question(question="Who won the last match?")
+    assert "still in progress" in (await server.ask(question, fan))["answer"]
     with pytest.raises(HTTPException) as missing:
         await server.scorecards(1)
     assert missing.value.status_code == 404
@@ -284,7 +286,11 @@ async def test_private_picks_and_completed_results(demo):
     result = (await server.results())[0]
     assert result["result"] == ball["result"]
     assert result["runs"] == ball["runs"]
+    answer = (await server.ask(question, fan))["answer"]
+    assert f"Match 1: {ball['result']}" in answer
+    assert f"{ball['team']} {ball['runs']}/{ball['wickets']}" in answer
     await server.tick(True)
+    assert (await server.ask(question, fan))["answer"] == answer
     assert await server.results() == [result]
     first, chase = await server.scorecards(1)
     terminal = next(e for e in sent if e["type"] == "ball" and e["end"])

@@ -44,6 +44,11 @@ export type Ball = {
   line?: string;
   added: number;
 };
+export function overProgress(s: Ball) {
+  const balls = s.legal - (s.over - 1) * 6;
+  return `Over ${s.over} · ${balls} of 6 legal balls`;
+}
+
 export function next(s: Ball) {
   if (s.result) return [s.cycle + 1, 1, 1];
   if (s.end) return [s.cycle, 2, 1];

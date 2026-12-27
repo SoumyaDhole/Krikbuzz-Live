@@ -501,6 +501,21 @@ class Question(BaseModel):
 @app.post(prefix + "/ask", dependencies=[Depends(match)])
 async def ask(body: Question, user=Depends(fan)):
     s = await current()
+    if body.question.casefold().strip(" ?!.") in (
+        "last match result",
+        "who won the last match",
+        "what was the last match result",
+    ):
+        cycle = s["cycle"] if s.get("result") else s["cycle"] - 1
+        if cycle < 1:
+            return dict(answer="The first match is still in progress.")
+        first, chase = await scorecards(cycle)
+        margin = " by " + chase["margin"] if chase.get("margin") else ""
+        return dict(answer=(
+            f"Scorecard / Match {cycle}: {chase['result']}{margin}. "
+            f"{first['team']} {first['runs']}/{first['wickets']}, "
+            f"{chase['team']} {chase['runs']}/{chase['wickets']}."
+        ))
     card = ai.scorecard_answer(body.question, s)
     if card:
         return dict(answer="Scorecard / " + card)

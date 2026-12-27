@@ -15,7 +15,8 @@ EVENTS = {
 }
 meter = None
 REFUSE = (
-    "I can only verify the current score, top scorer, wickets, run rate or last ball."
+    "I can only verify stored match facts. Try Score, Top scorer, Last ball, "
+    "Run rate, Wickets, player stats or Last match result."
 )
 
 
@@ -162,8 +163,10 @@ async def ask(question, s, balls):
         totals = {}
         for ball in balls:
             totals[ball["player"]] = totals.get(ball["player"], 0) + ball["bat"]
-        name = max(totals, key=totals.get)
-        return f"Cycle {s['cycle']} leader: {name} with {totals[name]} runs."
+        best = max(totals.values())
+        leaders = [name for name, runs in totals.items() if runs == best]
+        label = "leader" if len(leaders) == 1 else "joint leaders"
+        return f"Cycle {s['cycle']} {label}: {', '.join(leaders)} with {best} runs."
     return {
         "score": f"{s['team']} {s['runs']}/{s['wickets']} in {s['overs']} overs.",
         "last": f"{s['player']}: {EVENTS[str(s['event'])]}.",
