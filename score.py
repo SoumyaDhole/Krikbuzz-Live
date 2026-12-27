@@ -1,4 +1,7 @@
-import random
+from random import SystemRandom
+
+# Public delivery numbers must never determine outcomes in a prediction game.
+_rng = SystemRandom()
 
 BUCKETS = ("0-5", "6-10", "11+")
 TEAMS = ["Pune Kites", "Goa Tide"]
@@ -22,6 +25,7 @@ def start(cycle=1, seq=0, target=None):
         target=target,
         batting={},
         bowling={},
+        overEnds=[],
         falls=[],
         wides=0,
         noBalls=0,
@@ -55,7 +59,7 @@ def upcoming(s):
 def draw(last):
     # W is always credited to the bowler. This simulation has no run-outs.
     protected = last.get("freeHit") and not last.get("end")
-    return random.Random(last["seq"]).choices(
+    return _rng.choices(
         [0, 1, 2, 3, 4, 6, "W", "wd", "nb"],
         [30, 34, 12, 2, 11, 5, 0 if protected else 5, 3, 2],
     )[0]
@@ -96,6 +100,8 @@ def delivery(last, event):
         complete=complete,
         started=not complete,
     )
+    if complete and "overEnds" in s:
+        s["overEnds"] = [*s["overEnds"], [s["runs"], s["wickets"]]]
     # A receipt uses the same bucket scores that the transaction settles.
     s["awards"] = (
         {bucket: points(bucket, s["overRuns"]) for bucket in BUCKETS}

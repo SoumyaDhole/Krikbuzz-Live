@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   mergeChat,
+  updateStandings,
+  Standings,
   commentaryText,
   delayed,
   restoreLines,
@@ -17,7 +19,6 @@ import "./style.css";
 
 type Fan = { token: string; user: { name: string; id: number } };
 type Message = { created?: string; id: number; name: string; text: string };
-type Rank = { id: number; name: string; points: number };
 const path = "/api/matches/demo/";
 function batterScore(ball: Ball, name: string | undefined) {
   if (!name) return "";
@@ -94,10 +95,38 @@ function ReadAloud({ text, label }: { text: string; label: string }) {
   );
 }
 
+function OverBreakdown({ card }: { card: Ball }) {
+  const completed = card.overEnds;
+  if (!completed) return null;
+  const totals = [...completed];
+  if (card.started) totals.push([card.runs, card.wickets]);
+  if (!totals.length) return null;
+  return (
+    <details className="overs">
+      <summary>Over by over / {card.team}</summary>
+      <small>Runs and wickets per over / Total</small>
+      <ol>
+        {totals.map(([runs, wickets], i) => {
+          const [before, down] = totals[i - 1] ?? [0, 0];
+          const partial = i === completed.length;
+          return (
+            <li key={i}>
+              <span>Over {i + 1}{partial && <small> ({card.legal % 6}/6)</small>}</span>
+              <span>{runs - before} R / {wickets - down} W</span>
+              <strong>{runs}/{wickets}</strong>
+            </li>
+          );
+        })}
+      </ol>
+    </details>
+  );
+}
+
 function Scorecard({ card }: { card: Ball }) {
   if (!card.batting) return <p>Player figures unavailable for this innings.</p>;
   return (
     <>
+      <OverBreakdown card={card} />
       <h2>Batting</h2>
       <table className="batters">
         <caption>
@@ -244,7 +273,8 @@ function App() {
     JSON.parse(localStorage.lastScore || "[]"),
   );
   const [messages, setMessages] = useState<Message[]>([]);
-  const [leaders, setLeaders] = useState<Rank[]>([]);
+  const [board, setBoard] = useState<Standings>();
+  const lastAward = useRef(0);
   const boardVersion = useRef(0);
   const [status, connect] = useState("Connecting");
   const [fan, sign] = useState<Fan | null>(() =>
@@ -322,6 +352,8 @@ function App() {
   );
   const [showFirst, reviewFirst] = useState(false);
   const s = feed.at(-1);
+  const leaders = board && board.cycle === s?.cycle ? board.rows : [];
+  const [boardRetry, refreshBoard] = useState(0);
   // A line can commit between the snapshot and socket subscription.
   const missingLine = s && feed.some((ball) => delayed(ball, s));
   useEffect(() => {
@@ -399,6 +431,7 @@ function App() {
     let closed = false,
       ws: WebSocket,
       retry: number,
+      awardTimer: number,
       loading = false,
       cursor = 0,
       delay = 500;
@@ -460,7 +493,10 @@ function App() {
           delay = 500;
           connect("Live");
         };
-        ws.onclose = again;
+        ws.onclose = () => {
+          clearTimeout(awardTimer);
+          again();
+        };
         ws.onerror = () => ws.close();
         ws.onmessage = ({ data }) => {
           const e = JSON.parse(data);
@@ -486,7 +522,16 @@ function App() {
             }
             if (e.cycle !== m.cycle) {
               m.cycle = e.cycle;
-              setLeaders([]);
+              setBoard(undefined);
+            }
+            // A committed over survives a missed Redis broadcast. Allow the
+            // normal push to arrive before reading standings again.
+            if (e.awards) {
+              clearTimeout(awardTimer);
+              awardTimer = window.setTimeout(() => {
+                if (!closed && lastAward.current < e.seq)
+                  refreshBoard((n) => n + 1);
+              }, 900);
             }
             cursor = e.seq;
             setFeed((old) => append(old, e));
@@ -496,8 +541,10 @@ function App() {
             );
           else if (e.type === "chat") setMessages((old) => mergeChat(old, [e]));
           else if (e.type === "leaderboard" && e.cycle === m.cycle) {
+            if (e.seq && e.seq <= lastAward.current) return;
             boardVersion.current++;
-            setLeaders(e.leaders);
+            lastAward.current = e.seq ?? cursor;
+            setBoard((old) => updateStandings(old, e.cycle, e.leaders));
           }
         };
       } catch {
@@ -511,6 +558,7 @@ function App() {
       window.removeEventListener("offline", offline);
       window.removeEventListener("online", resume);
       closed = true;
+      clearTimeout(awardTimer);
       clearTimeout(retry);
       ws?.close();
     };
@@ -540,10 +588,14 @@ function App() {
     if (status !== "Live" || !s) return;
     // A live award supersedes an older HTTP snapshot, even in the same match.
     const version = boardVersion.current;
+    const snapshotSeq = s.seq;
     let active = true;
     request(path + "leaderboard")
       .then((rows) => {
-        if (active && version === boardVersion.current) setLeaders(rows);
+        if (active && version === boardVersion.current) {
+          lastAward.current = Math.max(lastAward.current, snapshotSeq);
+          setBoard((old) => updateStandings(old, s.cycle, rows));
+        }
       })
       .catch(() => {
         if (active && version === boardVersion.current)
@@ -552,7 +604,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, [status, s?.cycle]);
+  }, [status, s?.cycle, boardRetry]);
   useEffect(() => {
     if (chat.current) chat.current.scrollTop = chat.current.scrollHeight;
   }, [messages, tab]);
@@ -911,6 +963,9 @@ function App() {
                           "Last ball",
                           "Run rate",
                           "Wickets",
+                          "Extras",
+                          "Boundaries",
+                          ...(s.target ? ["Chase"] : []),
                           ...(finishedCycle ? ["Last match result"] : []),
                           ...(s.onStrike ? ["Partnership"] : []),
                           ...[s.player, s.bowler]
@@ -989,9 +1044,10 @@ function App() {
                     Match {cycle} / Innings {innings}
                   </small>
                   <h2>Predict runs in over {over}</h2>
+                  {!fan && <p>Sign in, then pick a range for the upcoming over.</p>}
                   <p>
-                    {s.end
-                      ? "Innings complete"
+                    Match {s.cycle}, innings {s.innings} / {s.end
+                      ? "Complete"
                       : s.started
                         ? "In play: over " + s.over
                         : "Completed: over " + s.over}
@@ -1046,6 +1102,7 @@ function App() {
                     ))}
                   </div>
                   <p>Correct +10 pts · Adjacent +3 pts · Otherwise 0</p>
+                  {chosen && <p>An unfinished over earns no points.</p>}
                   {receipts.size > 0 && (
                     <section
                       aria-label="Your recent predictions"
@@ -1076,6 +1133,9 @@ function App() {
                 <article className="card">
                   <h2>Leaderboard</h2>
                   <small>Match {s.cycle} / Top 50</small>
+                  {leaders.some((r) => r.change) && (
+                    <p>Changes since the previous update</p>
+                  )}
                   {!leaders.length && <p>Waiting for the first scored pick.</p>}
                   {leaders.map((r, i) => (
                     <div
@@ -1084,8 +1144,11 @@ function App() {
                       aria-current={r.id === fan?.user.id ? "true" : undefined}
                     >
                       <small>{i + 1}</small>
-                      {r.name}
-                      {r.id === fan?.user.id && " (you)"}
+                      <span>
+                        {r.name}
+                        {r.id === fan?.user.id && " (you)"}
+                        {r.change && <small className="movement">{r.change}</small>}
+                      </span>
                       <strong>{r.points} pts</strong>
                     </div>
                   ))}

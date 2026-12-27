@@ -24,6 +24,27 @@ def test_public_probe_checks_delivery_history_and_allows_pending_lines():
         check_snapshot(match)
 
 
+def test_over_snapshots_include_penalties_and_stop_at_legal_boundaries():
+    from measure import check_innings
+    import pytest
+
+    s = start()
+    rows = []
+    for event in ["wd", "nb", 6, 0, 1, 2, "W", 0, "wd", 4, 1, 1, 0, 0, 0]:
+        s = delivery(s, event)
+        rows.append(s)
+    assert rows[6]["overEnds"] == []
+    assert rows[7]["overEnds"] == rows[8]["overEnds"] == [[11, 1]]
+    assert rows[-1]["overEnds"] == [[11, 1], [18, 1]]
+    check_innings(rows)
+    with pytest.raises(AssertionError):
+        check_innings(rows[:-1] + [dict(s, overEnds=[[11, 1], [19, 1]])])
+    assert delivery(start(target=1), "wd")["overEnds"] == []
+    legacy = rows[6].copy()
+    del legacy["overEnds"]
+    assert "overEnds" not in delivery(legacy, 0)
+
+
 def test_rules():
     s = start()
     for event in ["wd", "nb"]:
@@ -49,6 +70,28 @@ def test_rules():
     assert s["result"] and upcoming(s) == (2, 1, 1)
     s = delivery(s, "wd")
     assert s["seq"] == seq + 4 and s["cycle"] == 2 and s["runs"] == 1
+
+
+def test_live_draw_uses_system_randomness_and_replay_only_uses_events(monkeypatch):
+    import random
+    import score
+
+    assert isinstance(score._rng, random.SystemRandom)
+    events = iter(["nb", "wd", 6, "W"])
+
+    def choose(options, weights):
+        event = next(events)
+        assert weights[options.index(event)] > 0
+        return [event]
+
+    monkeypatch.setattr(score._rng, "choices", choose)
+    s = start()
+    history = []
+    for _ in range(4):
+        event = score.draw(s)
+        history.append(event)
+        s = delivery(s, event)
+    assert score.restore_innings(s, history) == s
 
 
 def test_points():

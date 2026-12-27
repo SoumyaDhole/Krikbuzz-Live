@@ -108,6 +108,7 @@ async def tick(force=False):
         await notify(
             dict(
                 type="leaderboard",
+                seq=s["seq"],
                 cycle=s["cycle"],
                 leaders=await board(pool, s["cycle"]),
             )

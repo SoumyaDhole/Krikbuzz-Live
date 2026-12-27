@@ -63,7 +63,17 @@ test("commentary delay uses match time and gives priority to a stored line", () 
   );
 });
 
-import { mergeChat, pickHistory } from "./feeds";
+import { mergeChat, pickHistory, updateStandings } from "./feeds";
+
+test("standings compare fan IDs within one match, including missed overs", () => {
+  const a = { id: 1, name: "Fan", points: 3 };
+  const b = { id: 2, name: "Fan", points: 0 };
+  const first = updateStandings(undefined, 7, [a, b]);
+  const promoted = { ...b, points: 13 };
+  const next = updateStandings(first, 7, [promoted, a, { ...a, id: 3 }]);
+  expect(next.rows.map((r) => r.change)).toEqual(["+13 pts / Up 1", "Down 1", "New"]);
+  expect(updateStandings(next, 8, [b]).rows).toEqual([b]);
+});
 
 test("private history survives replay eviction, unused overs and zero points", () => {
   const live = {

@@ -554,10 +554,39 @@ main > [role="alert"] {
   padding: 6px 16px 0;
   font-size: 14px;
 }
+.rank span {
+  min-width: 0;
+}
+.movement {
+  display: block;
+  color: #17614e;
+  font-weight: bold;
+  margin-top: 4px;
+}
 .rank[aria-current] {
   background: #e4f7eb;
   padding-inline: 8px;
   color: #084935;
+}
+.overs summary {
+  color: #09614b;
+  padding: 12px 0;
+  font-weight: bold;
+  cursor: pointer;
+}
+.overs ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.overs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  border-top: 1px solid #dae4df;
+  padding: 9px 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 .archive {
   border-bottom: 1px solid #dae4df;

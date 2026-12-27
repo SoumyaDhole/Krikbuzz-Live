@@ -35,6 +35,35 @@ test("socket awards beat stale standings and chat repairs the subscription gap",
   await expect(page.locator(".chat p").last()).toContainText(live.text);
   await expect(page.locator(".rank")).toContainText("10 pts");
 });
+test("a missed award repairs standings once and a late duplicate cannot rewind them", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const [m] = await (await page.request.get(url + "/api/matches")).json();
+  await page.route("**/api/matches", (r) => r.fulfill({ json: [m] }));
+  const first = { id: 1, name: "Opening Fan", points: 3 };
+  const second = { id: 2, name: "Chasing Fan", points: 0 };
+  let reads = 0;
+  await page.route("**/leaderboard", (r) => r.fulfill({
+    json: ++reads === 1 ? [first, second] : [{ ...second, points: 10 }, first],
+  }));
+  let publish!: (event: object) => void;
+  await page.routeWebSocket("**/ws?*", (socket) => {
+    publish = (event) => socket.send(JSON.stringify(event));
+  });
+  await page.goto(url);
+  const leader = page.locator(".rank").first();
+  await expect(leader).toContainText("Opening Fan");
+  publish({ ...m.feed.at(-1), type: "ball", seq: m.seq + 1, awards: { "0-5": 10 } });
+  await expect(leader).toContainText("+10 pts / Up 1");
+  await expect(page.locator(".rank").last()).toContainText("Down 1");
+  expect(reads).toBe(2);
+  publish({ type: "leaderboard", cycle: m.cycle, seq: m.seq + 2, leaders: [{ ...first, points: 13 }] });
+  publish({ type: "leaderboard", cycle: m.cycle, seq: m.seq + 1, leaders: [second] });
+  publish({ type: "chat", id: Number.MAX_SAFE_INTEGER, text: "Sync", name: "QA" });
+  await page.getByRole("button", { name: "Fan chat" }).click();
+  await expect(page.locator(".chat")).toContainText("Sync");
+  await expect(leader).toContainText("13 pts");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
 test("missed commentary recovers while the socket stays open", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   await page.routeWebSocket("**/ws?*", () => {});
@@ -196,13 +225,14 @@ test("compact scorecard exposes extras, a free hit and wicket history", async ({
       runs: 9,
       wickets: 1,
       target: null,
-      legal: 2,
-      overs: "0.2",
       end: false,
       result: null,
-      over: 1,
-      overRuns: 9,
+      overRuns: 1,
       started: true,
+      overEnds: [[8, 1]],
+      over: 2,
+      legal: 8,
+      overs: "1.2",
       wides: 1,
       noBalls: 1,
       freeHit: true,
@@ -213,7 +243,14 @@ test("compact scorecard exposes extras, a free hit and wicket history", async ({
   await page.goto(url);
   await expect(page.locator(".strip")).toContainText("Free hit next");
   await expect(page.locator(".strip")).toContainText("2 of 6 legal balls");
-  await expect(page.getByText(/0.2 ov = 0 full overs/)).toBeVisible();
+  await expect(page.getByText(/1.2 ov = 1 full over/)).toBeVisible();
+  await page.getByText(/Over by over/).press("Enter");
+  const overs = page.locator(".overs li");
+  await expect(overs).toHaveCount(2);
+  await expect(overs.first()).toContainText("8 R / 1 W");
+  await expect(overs.last()).toContainText("1 R / 0 W");
+  await expect(overs.last().locator("strong")).toHaveText("9/1");
+  expect(await page.locator(".overs").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(page.getByText(/Extras 2/)).toBeVisible();
   await page.getByText(/Fall of wickets/).press("Enter");
   const falls = page.locator("details").filter({ hasText: "Fall of wickets" });

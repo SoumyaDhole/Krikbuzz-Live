@@ -58,8 +58,10 @@ async def demo(monkeypatch):
         await db.close()
 
 
-async def test_locked_over_and_claims(demo):
+async def test_locked_over_and_claims(demo, monkeypatch):
     server, fan, sent = demo
+    # This scenario requires at least one fully scored over.
+    monkeypatch.setattr(server, "draw", lambda last: 1)
     body = server.Pick(innings=1, over=1, bucket="0-5")
     accepted = await asyncio.gather(
         *(server.predict(body, fan) for _ in range(6)), return_exceptions=True
@@ -83,6 +85,9 @@ async def test_locked_over_and_claims(demo):
         == over_end["awards"][body.bucket]
     )
     assert [e["seq"] for e in sent if e["type"] == "ball"] == list(range(1, 16))
+    awards = [e for e in sent if e["type"] == "leaderboard"]
+    assert [e["seq"] for e in awards] == [6, 12]
+    assert awards[0]["leaders"] == awards[1]["leaders"] == await server.leaderboard()
 
 
 async def test_no_side_effects_before_approval(demo, monkeypatch):
@@ -261,8 +266,10 @@ async def test_first_card_in_chase(demo):
     assert m["target"] == previous["runs"] + 1
 
 
-async def test_private_picks_and_completed_results(demo):
+async def test_private_picks_and_completed_results(demo, monkeypatch):
     server, fan, sent = demo
+    # This scenario requires at least one fully scored over.
+    monkeypatch.setattr(server, "draw", lambda last: 1)
     await server.predict(server.Pick(innings=1, over=1, bucket="6-10"), fan)
     response = server.Response()
     assert await server.my_picks(response, {"id":fan["id"]+1}) == []

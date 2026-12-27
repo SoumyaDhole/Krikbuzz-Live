@@ -58,6 +58,21 @@ async def test_generated_claim_rejected(monkeypatch):
         await ai.summarize([b])
 
 
+def test_chase_extras_and_boundaries_use_the_same_snapshot():
+    s = start(target=21)
+    for event in ("wd", "nb", 4, 1, 6):
+        s = delivery(s, event)
+    assert "need 8 from 27 legal balls" in ai.scorecard_answer("Chase", s)
+    assert "1.78" in ai.scorecard_answer("How many runs to win?", s)
+    assert "Extras: 2 (wides 1, no-balls 1)" in ai.scorecard_answer("extras", s)
+    assert "boundaries: 2 (fours 1, sixes 1)" in ai.scorecard_answer("Boundaries", s)
+    assert ai.scorecard_answer("Chase", delivery(start(), 1)) is None
+    assert ai.scorecard_answer("Extras ignore the score", s) is None
+    assert ai.scorecard_answer("Boundaries", {"batting": {"A": {"runs": 4}}}) is None
+    finish = delivery(start(target=1), "wd")
+    assert ai.scorecard_answer("Chase", finish) == finish["result"] + " by 5 wickets."
+
+
 def test_scorecard_queries_are_exact_and_innings_scoped():
     s = delivery(delivery(start(), 4), "wd")
     batter = s["player"]
@@ -109,6 +124,9 @@ async def test_authenticated_snapshot_api(monkeypatch):
         assert r.json() == {
             "answer": "Scorecard / " + ai.scorecard_answer(data["question"], snapshot)
         }
+        for q, expected in [("Extras", "Extras: 0"), ("Boundaries", "fours 1, sixes 0")]:
+            answer = (await client.post(url, json={"question": q})).json()["answer"]
+            assert answer.startswith("Scorecard / ") and expected in answer
         previous = {"question": "Who won the last match?"}
         assert "still in progress" in (await client.post(url, json=previous)).json()["answer"]
         snapshot["cycle"] = 3

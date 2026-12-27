@@ -1,6 +1,7 @@
 import os, time, asyncio, re
 from fastapi import HTTPException
 import httpx
+from score import OVERS
 
 EVENTS = {
     "0": "Dot ball",
@@ -16,7 +17,7 @@ EVENTS = {
 meter = None
 REFUSE = (
     "I can only verify stored match facts. Try Score, Top scorer, Last ball, "
-    "Run rate, Wickets, player stats or Last match result."
+    "Run rate, Wickets, Extras, Boundaries, Chase, player stats or Last match result."
 )
 
 
@@ -102,6 +103,30 @@ def scorecard_answer(question, state):
             return (
                 f"Partnership: {state['onStrike']} and {state['nonStriker']}, "
                 f"{state['standRuns']} runs from {state['standBalls']} legal balls."
+            )
+    if (
+        q in ("extras", "how many extras", "how many extras so far")
+        and "wides" in state and "noBalls" in state
+    ):
+        wides, no_balls = state["wides"], state["noBalls"]
+        return f"Extras: {wides + no_balls} (wides {wides}, no-balls {no_balls})."
+    if q in ("boundaries", "how many boundaries", "how many fours and sixes"):
+        card = state.get("batting", {})
+        if card and all("fours" in t and "sixes" in t for t in card.values()):
+            fours = sum(t["fours"] for t in card.values())
+            sixes = sum(t["sixes"] for t in card.values())
+            return f"{state['team']} boundaries: {fours + sixes} (fours {fours}, sixes {sixes})."
+    if state.get("target") and q in (
+        "chase", "how many runs are needed", "how many runs to win"
+    ):
+        if state.get("result"):
+            return state["result"] + (" by " + state["margin"] if state.get("margin") else "") + "."
+        remaining = OVERS * 6 - state["legal"]
+        needed = state["target"] - state["runs"]
+        if remaining > 0 and needed > 0:
+            return (
+                f"{state['team']} need {needed} from {remaining} legal balls. "
+                f"Required rate: {6 * needed / remaining:.2f}."
             )
     for name, t in state.get("batting", {}).items():
         if q in (

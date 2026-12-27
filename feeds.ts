@@ -29,6 +29,7 @@ export type Ball = {
   over: number;
   started: boolean;
   overRuns: number;
+  overEnds?: [number, number][];
   awards?: Record<string, number> | null;
   end: boolean;
   result?: string;
@@ -44,6 +45,28 @@ export type Ball = {
   line?: string;
   added: number;
 };
+type Leader = { id: number; name: string; points: number };
+export type Standings = {
+  cycle: number;
+  rows: (Leader & { change?: string })[];
+};
+
+export function updateStandings(old: Standings | undefined, cycle: number, leaders: Leader[]): Standings {
+  if (!old || old.cycle !== cycle) return { cycle, rows: leaders };
+  const previous = new Map(old.rows.map((row, i) => [row.id, i]));
+  const rows = leaders.map((row, i) => {
+    const index = previous.get(row.id);
+    if (index === undefined) return { ...row, change: "New" };
+    const gain = row.points - old.rows[index].points;
+    const movement = index - i;
+    const changes = [];
+    if (gain > 0) changes.push(`+${gain} pts`);
+    if (movement) changes.push(movement > 0 ? `Up ${movement}` : `Down ${-movement}`);
+    return { ...row, change: changes.join(" / ") };
+  });
+  return { cycle, rows };
+}
+
 export function overProgress(s: Ball) {
   const balls = s.legal - (s.over - 1) * 6;
   return `Over ${s.over} · ${balls} of 6 legal balls`;

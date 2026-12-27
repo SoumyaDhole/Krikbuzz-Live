@@ -9,6 +9,7 @@ def check_innings(events):
     wides = no_balls = runs = legal = protected = 0
     free_hit = False
     falls = []
+    over_ends = []
     checked = 0
     for ball in events:
         event = ball["event"]
@@ -18,6 +19,10 @@ def check_innings(events):
         runs += ball["bat"] + int(event in ("wd", "nb"))
         if event == "W":
             falls.append(dict(player=ball["player"], runs=runs, overs=f"{legal // 6}.{legal % 6}"))
+        if event not in ("wd", "nb") and legal % 6 == 0:
+            over_ends.append([runs, len(falls)])
+        if "overEnds" in ball:
+            assert ball["overEnds"] == over_ends, ball["seq"]
         if "falls" in ball:
             seq = ball["seq"]
             if free_hit:
