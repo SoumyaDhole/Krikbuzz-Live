@@ -1,5 +1,19 @@
 import { test, expect } from "vitest";
-import { commentaryText, receipt, chase, append, next, Ball } from "./feeds";
+import { commentaryText, receipt, chase, append, next, Ball, restoreLines } from "./feeds";
+
+test("delayed snapshot repairs only missing commentary across a match boundary", () => {
+  const previous = { seq: 45, cycle: 8, runs: 58 } as Ball;
+  const live = { seq: 46, cycle: 9, runs: 1, line: "Live" } as Ball;
+  const snapshot = [
+    { ...live, line: undefined },
+    { ...previous, runs: 0, line: "Recovered" },
+    { ...live, seq: 47 },
+  ];
+  const repaired = restoreLines([previous, live], snapshot);
+  expect(repaired).toEqual([{ ...previous, line: "Recovered" }, live]);
+  expect(restoreLines(repaired, snapshot)).toEqual(repaired);
+  expect(previous.line).toBeUndefined();
+});
 test("deduplication and next over", () => {
   const b = { seq: 2, cycle: 1, innings: 1, legal: 25, started: true } as Ball;
   expect(next(b)).toEqual([1, 2, 1]);

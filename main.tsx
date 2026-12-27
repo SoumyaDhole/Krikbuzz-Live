@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import {
   mergeChat,
   commentaryText,
+  delayed,
+  restoreLines,
   pickHistory,
   Prediction,
   chase,
@@ -318,6 +320,32 @@ function App() {
   );
   const [showFirst, reviewFirst] = useState(false);
   const s = feed.at(-1);
+  // A line can commit between the snapshot and socket subscription.
+  const missingLine = s && feed.some((ball) => delayed(ball, s));
+  useEffect(() => {
+    if (!missingLine || status !== "Live") return;
+    const controller = new AbortController();
+    let timer: number;
+    async function repair() {
+      try {
+        const response = await fetch("/api/matches", { signal: controller.signal });
+        if (!response.ok) return;
+        const [match] = await response.json();
+        if (!controller.signal.aborted && Array.isArray(match?.feed))
+          setFeed((old) => restoreLines(old, match.feed));
+      } catch {
+        // Keep the delayed label until the next snapshot or socket update.
+      } finally {
+        if (!controller.signal.aborted)
+          timer = window.setTimeout(repair, 15000);
+      }
+    }
+    repair();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [missingLine, status]);
   const first =
     s?.innings === 2 && s.cycle === firstCard?.cycle ? firstCard : null;
   const previous = feed.find(
@@ -416,7 +444,7 @@ function App() {
           setFeed((old) =>
             recovered.reduce(
               append<Ball>,
-              old.map((b) => m.feed.find((f: Ball) => f.seq === b.seq) || b),
+              restoreLines(old, m.feed),
             ),
           );
         }
@@ -789,6 +817,7 @@ function App() {
                       .map((b) => (
                         <div className="row" data-seq={b.seq} key={b.seq}>
                           <small>
+                            {b.cycle !== s.cycle && <>Match {b.cycle} / </>}
                             {b.innings} · {b.overs}
                           </small>
                           <b data-ball={b.event}>{b.event}</b>

@@ -1,5 +1,34 @@
 import { test, expect } from "@playwright/test";
 const url = process.env.LIVE_URL!;
+test("missed commentary recovers while the socket stays open", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.routeWebSocket("**/ws?*", () => {});
+  const [match] = await (await page.request.get(url + "/api/matches")).json();
+  const stored = match.feed.filter((b: { line?: string }) => b.line);
+  expect(stored.length).toBeGreaterThan(6);
+  const ball = stored[0];
+  const newest = stored.at(-1);
+  let reads = 0;
+  await page.route("**/api/matches", async (route) => {
+    reads++;
+    if (reads === 2) return route.fulfill({ status: 503 });
+    const feed = stored.map((b: { seq: number }) =>
+      reads === 1 && b.seq === ball.seq ? { ...b, line: null } : b,
+    );
+    await route.fulfill({ json: [{ ...match, seq: newest.seq, feed }] });
+  });
+  await page.clock.install();
+  await page.goto(url);
+  const row = page.locator(`[data-seq="${ball.seq}"]`);
+  await expect(row).toContainText("AI commentary delayed");
+  await expect.poll(() => reads).toBe(2);
+  await page.clock.fastForward(16000);
+  await expect(row).toContainText(ball.line);
+  await expect(page.locator("[data-seq]").first()).toHaveAttribute("data-seq", String(newest.seq));
+  await page.clock.fastForward(30000);
+  expect(reads).toBe(3);
+  await expect(page.locator(".online")).toBeVisible();
+});
 test("completed scorecards stay on the chosen match", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   await page.goto(url);
@@ -150,7 +179,8 @@ test("compact scorecard exposes extras, a free hit and wicket history", async ({
   await expect(page.locator(".strip")).toContainText("Free hit next");
   await expect(page.getByText(/Extras 2/)).toBeVisible();
   await page.getByText(/Fall of wickets/).press("Enter");
-  await expect(page.locator("details p")).toContainText(/8\/1.*Arin.*0.2 ov/);
+  const falls = page.locator("details").filter({ hasText: "Fall of wickets" });
+  await expect(falls.locator("p")).toContainText(/8\/1.*Arin.*0.2 ov/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );

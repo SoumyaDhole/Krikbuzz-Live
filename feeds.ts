@@ -105,11 +105,21 @@ export function pickHistory(feed: Ball[], picks: Prediction[]) {
   return messages;
 }
 
+export function delayed(ball: Ball, newest: Ball) {
+  return !ball.line && Date.parse(newest.at) - Date.parse(ball.at) > 12000;
+}
+
+export function restoreLines(feed: Ball[], snapshot: Ball[]) {
+  const lines = new Map(snapshot.map((ball) => [ball.seq, ball.line]));
+  return feed.map((ball) => {
+    const line = lines.get(ball.seq);
+    return !ball.line && line ? { ...ball, line } : ball;
+  });
+}
+
 export function commentaryText(ball: Ball, newest: Ball) {
   if (ball.line) return ball.line;
-  const lag = Date.parse(newest.at) - Date.parse(ball.at);
-  const status =
-    lag > 12000 ? "AI commentary delayed" : "AI commentary pending";
+  const status = delayed(ball, newest) ? "AI commentary delayed" : "AI commentary pending";
   return ball.player + " / " + status;
 }
 
